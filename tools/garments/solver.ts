@@ -285,12 +285,16 @@ export function simulateCloth(input: ClothInput, options: {
   let attachments = input.attachments.map((attachment) => ({ ...attachment }));
   let triangles = input.triangles.map((triangle) => [...triangle] as [number, number, number]);
 
+  /** Set during the fold: particles that no longer collide with the head. */
+  let headFree: Uint8Array | null = null;
   const collide = (frictionScale: number) => {
     for (let p = 0; p < count; p += 1) {
       if (w[p] === 0) continue;
       const point: Vec3 = [x[p * 3]!, x[p * 3 + 1]!, x[p * 3 + 2]!];
       const fabric = fabricOfWelded(p);
       const radius = fabric.thickness / 2 + 0.003;
+      // Particles freed from the head (a folded-down hood) are tested without it.
+      if (headFree) input.field.setHead(!headFree[p]);
       const rough = input.field.distance(point);
       if (rough >= radius) continue;
       const { distance, normal } = input.field.sample(point);
@@ -538,8 +542,11 @@ export function simulateCloth(input: ClothInput, options: {
   if (options.fold) {
     const mask = new Uint8Array(count);
     for (let v = 0; v < count; v += 1) mask[v] = sources[v]!.some(options.fold.particles) ? 1 : 0;
-    input.field.setHead(false);
+    // While it folds the hood passes through where the head is; then the head is back, so the
+    // hood drapes against it instead of sinking into it.
+    headFree = mask;
     for (let f = 0; f < options.fold.frames; f += 1) for (let s = 0; s < substeps; s += 1) substep(GRAVITY, 2, null, true, { mask, acceleration: options.fold.acceleration });
+    headFree = null;
     input.field.setHead(true);
     log(`fold: ${options.fold.frames} frames`);
   }
@@ -571,6 +578,8 @@ export function simulateCloth(input: ClothInput, options: {
       if (drape > 120 && speed < 0.002) break;
     }
   }
+  // The field goes back to the whole body for whoever reads it next (validation).
+  input.field.setHead(true);
 
   return {
     positions: x,

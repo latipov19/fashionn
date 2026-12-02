@@ -30,7 +30,7 @@
 .tryon-canvas { z-index: 1; pointer-events: none; }
 /* The 3D garment layer: fades out when tracking is lost rather than freezing in place, and is
    softened by a fraction of a pixel so its edges sit in a webcam picture instead of on it. */
-.tryon-gl { opacity: 1; filter: blur(.35px); transition: opacity var(--d-3) var(--ease-out); }
+.tryon-gl { opacity: 1; filter: blur(.5px); transition: opacity var(--d-3) var(--ease-out); }
 .tryon-gl[data-visible="false"] { opacity: 0; }
 /* The front camera reads like a mirror; the overlay is mirrored with it, so both stay aligned. */
 .tryon-stage[data-mirror="true"] :is(.tryon-video, .tryon-canvas) { transform: scaleX(-1); }

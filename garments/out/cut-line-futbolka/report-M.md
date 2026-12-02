@@ -3,7 +3,7 @@
 - Holat: **prototip**
 - Production uchun tayyor: **yoʻq**
 - Xatolar: 0, ogohlantirishlar: 3
-- GLB hajmi: 828 KB
+- GLB hajmi: 858 KB
 
 ## Koʻrsatkichlar
 
@@ -23,7 +23,7 @@
 | derived:neckbandHeight | 2.2 |
 | vertices | 2613 |
 | triangles | 5077 |
-| simulationSeconds | 28.373 |
+| simulationSeconds | 43.5 |
 | seamGapBeforeWeldMm | 5.221 |
 | boundaryEdges | 153 |
 | verticesInsideBody | 0 |
@@ -32,9 +32,10 @@
 | stretchP99 | 1.196 |
 | stretchMax | 1.49 |
 | overstretchedEdges | 33 |
+| meanOcclusion | 0.891 |
 | garmentHeightM | 0.677 |
-| glbKilobytes | 828.031 |
-| buildSeconds | 36.711 |
+| glbKilobytes | 857.602 |
+| buildSeconds | 57.594 |
 
 ## Topilmalar
 

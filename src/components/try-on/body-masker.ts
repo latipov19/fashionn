@@ -13,7 +13,7 @@ const CATEGORIES = 6;
 /** The masks are built small and scaled up. */
 const MASK_WIDTH = 320;
 /** Softens the model's 256 px steps once, on the small mask, rather than on every full-size frame. */
-const SOFTEN = "blur(1px)";
+const SOFTEN = "blur(1.5px)";
 
 const colours = (shown: number[]): RGBAColor[] => Array.from({ length: CATEGORIES }, (_, category) => (shown.includes(category) ? [255, 255, 255, 255] : [0, 0, 0, 0]));
 const HEAD_COLOURS = colours([HAIR, FACE_SKIN]);

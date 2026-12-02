@@ -8,7 +8,7 @@ import { bodyFromLandmarks, LandmarkSmoother } from "@/lib/try-on/body";
 import type { GarmentProfile, PlacementOptions, TrackingState } from "@/lib/try-on/geometry";
 import { DEFAULT_PLACEMENT, garmentProfile, placeGarment } from "@/lib/try-on/geometry";
 import type { LightEstimate } from "@/lib/try-on/light";
-import { blendLight, estimateLight } from "@/lib/try-on/light";
+import { blendLight, cameraMatchFilter, estimateLight } from "@/lib/try-on/light";
 import type { GarmentRig } from "@/lib/try-on/rig";
 import { rigForCategory } from "@/lib/try-on/rig";
 import { solvePose, WorldSmoother } from "@/lib/try-on/skeleton";
@@ -66,6 +66,27 @@ async function loadGarment(url: string, rig: GarmentRig): Promise<Garment> {
   context.drawImage(image, 0, 0);
   const profile = garmentProfile(context.getImageData(0, 0, canvas.width, canvas.height).data, canvas.width, canvas.height);
   return profile ? { profile, prepared: prepareGarment(image, profile, rig) } : null;
+}
+
+/**
+ * The wearer's head as an ellipse from the face landmarks (ears, eyes, nose, mouth), filled with
+ * the camera frame: a fallback for the first seconds, before segmentation gives the real outline.
+ */
+function drawHeadFromLandmarks(context: CanvasRenderingContext2D, video: HTMLVideoElement, landmarks: readonly { x: number; y: number; visibility?: number }[], width: number, height: number) {
+  const face = [0, 2, 5, 7, 8, 9, 10].map((index) => landmarks[index]).filter((point): point is { x: number; y: number; visibility?: number } => Boolean(point) && (point!.visibility ?? 1) > 0.3);
+  if (face.length < 3) return;
+  const xs = face.map((point) => point.x * width);
+  const ys = face.map((point) => point.y * height);
+  const span = Math.max(Math.max(...xs) - Math.min(...xs), 1);
+  const cx = (Math.min(...xs) + Math.max(...xs)) / 2;
+  const cy = (Math.min(...ys) + Math.max(...ys)) / 2;
+  context.save();
+  context.beginPath();
+  // Ears to ears is about the head's width; the head reaches a little below the mouth and well above the eyes.
+  context.ellipse(cx, cy - span * 0.15, span * 0.68, span * 0.95, 0, 0, Math.PI * 2);
+  context.clip();
+  context.drawImage(video, 0, 0, width, height);
+  context.restore();
 }
 
 /** A small canvas the camera frame is shrunk into for the light estimate. */
@@ -379,6 +400,8 @@ export function TryOnStudio({ products, initial, ai, exitHref }: { products: Try
           if (!light || count % LIGHT_INTERVAL === 0) {
             const sample = sampleLight(element);
             if (sample) light = light ? blendLight(light, sample, 0.25) : sample;
+            // The garment takes the picture's black and white points, and a webcam's softness.
+            if (light && surface3d) surface3d.style.filter = `blur(0.5px) ${cameraMatchFilter(light)}`;
           }
           const hipsSeen = (landmarks[23]?.visibility ?? 0) > 0.5 && (landmarks[24]?.visibility ?? 0) > 0.5;
           const projected = garment3d.current!.render(
@@ -410,6 +433,10 @@ export function TryOnStudio({ products, initial, ai, exitHref }: { products: Try
               }
             }
             drawWearer(context, occluder, capsules, true);
+          } else if (projected) {
+            // Until the hair and face mask is ready (it loads after the pose), the head is cut
+            // back from the landmarks, so the hood never covers the face.
+            drawHeadFromLandmarks(context, element, smoothed, width, height);
           }
         }
       } else if (current) {

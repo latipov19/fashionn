@@ -3,7 +3,7 @@
 - Holat: **prototip**
 - Production uchun tayyor: **yoʻq**
 - Xatolar: 0, ogohlantirishlar: 4
-- GLB hajmi: 898 KB
+- GLB hajmi: 950 KB
 
 ## Koʻrsatkichlar
 
@@ -30,7 +30,7 @@
 | derived:pocketTopWidth | 26 |
 | vertices | 3657 |
 | triangles | 7163 |
-| simulationSeconds | 54.803 |
+| simulationSeconds | 79.368 |
 | seamGapBeforeWeldMm | 6.617 |
 | boundaryEdges | 153 |
 | verticesInsideBody | 0 |
@@ -39,9 +39,10 @@
 | stretchP99 | 1.128 |
 | stretchMax | 1.856 |
 | overstretchedEdges | 210 |
+| meanOcclusion | 0.815 |
 | garmentHeightM | 0.76 |
-| glbKilobytes | 898.359 |
-| buildSeconds | 55.413 |
+| glbKilobytes | 949.762 |
+| buildSeconds | 96.464 |
 
 ## Topilmalar
 

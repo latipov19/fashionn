@@ -82,5 +82,5 @@ export function surfaceFor(kind: FabricKind, presetId: string): FabricSurface {
   if (kind === "rib") return { kind, tileCm: 2.4, strength: 2.2, soft: false };
   if (kind === "woven") return { kind, tileCm: 3, strength: 1.4, soft: false };
   const fleece = presetId.includes("fleece") || presetId.includes("terry");
-  return { kind, tileCm: fleece ? 3.2 : 2.2, strength: fleece ? 1.1 : 1.6, soft: fleece };
+  return { kind, tileCm: fleece ? 3.2 : 2.2, strength: fleece ? 1.7 : 1.9, soft: fleece };
 }

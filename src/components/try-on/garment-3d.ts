@@ -51,6 +51,21 @@ export type Garment3D = {
   dispose: () => void;
 };
 
+/**
+ * The darkest a dyed textile really is. "Black" cotton fleece reflects about 3 to 5 % of light;
+ * a catalogue hex such as #17171A decodes to under 1 %, which renders as a flat hole with no
+ * folds. Darker colours are lifted to this floor, keeping their hue.
+ */
+const MIN_FABRIC_ALBEDO = 0.038;
+
+export function fabricAlbedo(hex: string): THREE.Color {
+  const color = new THREE.Color(hex);
+  const luminance = 0.2126 * color.r + 0.7152 * color.g + 0.0722 * color.b;
+  if (luminance >= MIN_FABRIC_ALBEDO) return color;
+  if (luminance <= 1e-5) return new THREE.Color(MIN_FABRIC_ALBEDO, MIN_FABRIC_ALBEDO, MIN_FABRIC_ALBEDO);
+  return color.multiplyScalar(MIN_FABRIC_ALBEDO / luminance);
+}
+
 const ARM_LENGTH_CLAMP: [number, number] = [0.85, 1.18];
 const BODY_SCALE_CLAMP: [number, number] = [0.82, 1.22];
 
@@ -76,18 +91,19 @@ export function createGarment3D(canvas: HTMLCanvasElement): Garment3D {
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.shadowMap.enabled = true;
-  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  // Plain PCF with a filter radius: soft enough at this distance, far cheaper than PCFSoft on a laptop GPU.
+  renderer.shadowMap.type = THREE.PCFShadowMap;
 
   const scene = new THREE.Scene();
   const pmrem = new THREE.PMREMGenerator(renderer);
   const environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
   scene.environment = environment;
-  scene.environmentIntensity = 0.55;
+  scene.environmentIntensity = 0.85;
 
-  const hemisphere = new THREE.HemisphereLight(0xffffff, 0x3a3a40, 0.9);
-  const key = new THREE.DirectionalLight(0xffffff, 1.7);
+  const hemisphere = new THREE.HemisphereLight(0xffffff, 0x3a3a40, 1.1);
+  const key = new THREE.DirectionalLight(0xffffff, 2.4);
   key.castShadow = true;
-  key.shadow.mapSize.set(1024, 1024);
+  key.shadow.mapSize.set(768, 768);
   key.shadow.camera.left = -0.7;
   key.shadow.camera.right = 0.7;
   key.shadow.camera.top = 0.7;
@@ -96,9 +112,11 @@ export function createGarment3D(canvas: HTMLCanvasElement): Garment3D {
   key.shadow.camera.far = 6;
   key.shadow.bias = -0.0006;
   key.shadow.normalBias = 0.012;
-  key.shadow.radius = 4;
-  const fill = new THREE.DirectionalLight(0xffffff, 0.35);
-  scene.add(hemisphere, key, key.target, fill);
+  key.shadow.radius = 3;
+  const fill = new THREE.DirectionalLight(0xffffff, 0.45);
+  // From above and behind: catches the top of the shoulders and the hood, so a dark garment keeps its outline.
+  const rim = new THREE.DirectionalLight(0xffffff, 0.7);
+  scene.add(hemisphere, key, key.target, fill, rim);
 
   const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, -10, 10);
   camera.position.set(0, 0, 5);
@@ -107,7 +125,8 @@ export function createGarment3D(canvas: HTMLCanvasElement): Garment3D {
   let rig: Rig | null = null;
   let loadedUrl: string | null = null;
   let loading: Promise<void> | null = null;
-  let renderScale = 1;
+  // Below the camera's resolution: the canvas is stretched back and softened, which a webcam picture hides.
+  let renderScale = 0.85;
   let lastScale = 0;
 
   const disposeRig = () => {
@@ -120,9 +139,10 @@ export function createGarment3D(canvas: HTMLCanvasElement): Garment3D {
 
   const setColor = (color: string) => {
     if (!rig) return;
-    for (const material of rig.garmentMaterials) material.color.set(color);
+    const albedo = fabricAlbedo(color);
+    for (const material of rig.garmentMaterials) material.color.copy(albedo);
     // Rib trim is knitted from the same yarn, a shade darker for its deeper texture.
-    for (const material of rig.trimMaterials) material.color.set(color).multiplyScalar(0.9);
+    for (const material of rig.trimMaterials) material.color.copy(albedo).multiplyScalar(0.88);
   };
 
   const load = async (url: string, color: string) => {
@@ -237,7 +257,7 @@ export function createGarment3D(canvas: HTMLCanvasElement): Garment3D {
   };
 
   const setQuality = (quality: "high" | "low") => {
-    renderScale = quality === "high" ? 1 : 0.7;
+    renderScale = quality === "high" ? 0.85 : 0.65;
     renderer.shadowMap.enabled = quality === "high";
     key.castShadow = quality === "high";
   };
@@ -292,6 +312,8 @@ export function createGarment3D(canvas: HTMLCanvasElement): Garment3D {
     key.position.set(midX + lighting.keyX * 0.9 + 0.35, midY + 1.6, 1.8);
     key.target.position.set(midX, midY - 0.25, 0);
     fill.position.set(midX - lighting.keyX * 0.9 - 0.4, midY + 0.4, 1.5);
+    rim.position.set(midX - lighting.keyX * 0.5, midY + 1.2, -1.4);
+    rim.color.setRGB(...lighting.color);
 
     renderer.render(scene, camera);
 

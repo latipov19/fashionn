@@ -11,9 +11,12 @@ export type LightEstimate = {
   tint: [number, number, number];
   /** -1 when the left of the image is brighter, +1 when the right is. */
   balance: number;
+  /** The picture's black and white points, display values 0 to 1 (5th and 97th percentile). A webcam lifts its blacks. */
+  black: number;
+  white: number;
 };
 
-export const NEUTRAL_LIGHT: LightEstimate = { luminance: 0.45, tint: [1, 1, 1], balance: 0 };
+export const NEUTRAL_LIGHT: LightEstimate = { luminance: 0.45, tint: [1, 1, 1], balance: 0, black: 0.04, white: 0.94 };
 
 const toLinear = (channel: number) => {
   const s = channel / 255;
@@ -50,10 +53,17 @@ export function estimateLight(rgba: Uint8ClampedArray, width: number, height: nu
   const pixels = width * height || 1;
   const max = Math.max(r, g, b) || 1;
   const halves = left + right || 1;
+  // Display-space levels, read the way the eye compares the garment with the picture around it.
+  const display: number[] = [];
+  for (let i = 0; i < rgba.length; i += 4) display.push((0.2126 * rgba[i]! + 0.7152 * rgba[i + 1]! + 0.0722 * rgba[i + 2]!) / 255);
+  display.sort((a, b) => a - b);
+  const at = (share: number) => display[Math.min(display.length - 1, Math.floor(share * display.length))] ?? 0;
   return {
     luminance: sum / pixels,
     tint: counted ? [r / max, g / max, b / max] : [1, 1, 1],
     balance: (right - left) / halves,
+    black: at(0.05),
+    white: at(0.97),
   };
 }
 
@@ -64,7 +74,24 @@ export function blendLight(current: LightEstimate, next: LightEstimate, rate: nu
     luminance: mix(current.luminance, next.luminance),
     tint: [mix(current.tint[0], next.tint[0]), mix(current.tint[1], next.tint[1]), mix(current.tint[2], next.tint[2])],
     balance: mix(current.balance, next.balance),
+    black: mix(current.black, next.black),
+    white: mix(current.white, next.white),
   };
+}
+
+/**
+ * A CSS filter that gives the rendered garment the picture's tonal range: `brightness(b)
+ * contrast(c)` maps the render's black to the picture's black point and its white to the
+ * picture's white point. A clean render on a webcam picture otherwise reads as pasted on: its
+ * blacks are deeper and its contrast harder than anything the camera recorded.
+ */
+export function cameraMatchFilter(estimate: LightEstimate): string {
+  const black = Math.min(0.2, Math.max(0, estimate.black));
+  const white = Math.min(1, Math.max(black + 0.3, estimate.white));
+  // contrast(c): x → (x - 0.5)c + 0.5, then brightness(b): × b. Solve f(0) = black, f(1) = white.
+  const brightness = Math.min(1.25, Math.max(0.75, black + white));
+  const contrast = Math.min(1, Math.max(0.7, (white - black) / (white + black)));
+  return `contrast(${contrast.toFixed(3)}) brightness(${brightness.toFixed(3)})`;
 }
 
 /**

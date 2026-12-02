@@ -27,6 +27,8 @@ export type ExportPrimitive = {
   /** Pattern centimetres; scaled to the fabric's texture tile here. */
   uvCm: Float32Array<ArrayBuffer>;
   skin: SkinWeights;
+  /** Baked ambient occlusion per vertex, written as an RGB vertex colour that multiplies the fabric colour. */
+  occlusion: Float32Array<ArrayBuffer>;
   indices: Uint32Array<ArrayBuffer>;
 };
 
@@ -122,6 +124,7 @@ export async function exportGarment(input: ExportInput): Promise<{ glb: Uint8Arr
       .setAttribute("TEXCOORD_0", doc.createAccessor().setType("VEC2").setArray(uv).setBuffer(buffer))
       .setAttribute("JOINTS_0", doc.createAccessor().setType("VEC4").setArray(primitive.skin.joints).setBuffer(buffer))
       .setAttribute("WEIGHTS_0", doc.createAccessor().setType("VEC4").setArray(primitive.skin.weights).setBuffer(buffer))
+      .setAttribute("COLOR_0", doc.createAccessor().setType("VEC3").setArray(primitive.occlusion).setBuffer(buffer))
       .setIndices(doc.createAccessor().setType("SCALAR").setArray(primitive.indices).setBuffer(buffer))
       .setMaterial(await materialFor(primitive));
     prim.setExtras({ piece: primitive.name });

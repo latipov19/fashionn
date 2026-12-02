@@ -37,6 +37,7 @@ import { simulateCloth } from "./solver";
 import { patternSvg } from "./svg";
 import type { Report } from "./validate";
 import { checkMesh, checkPattern, checkSkin, checkSpec, ReportBuilder } from "./validate";
+import { bakeOcclusion } from "./occlusion";
 
 const ROOT = process.cwd();
 const SPECS = path.join(ROOT, "garments", "specs");
@@ -167,7 +168,12 @@ function occluderFor(body: Mannequin) {
   // dress form, it never pokes through the fabric when the shoulders and arms move, where it
   // would otherwise punch holes in the garment.
   const shrunk = Float32Array.from(mesh.positions, (value, index) => value - normals[index]! * OCCLUDER_INSET);
-  return { positions: shrunk, normals, skin, indices: Uint32Array.from(mesh.indices) };
+  // No head: the wearer's own head is cut back in front of the garment from the camera picture
+  // (hair and face segmentation). A dress-form head would instead carve the hood behind it into
+  // an egg shape that matches nobody's head.
+  const head = mesh.parts.find((part) => part.name === "head");
+  const indices = head ? [...mesh.indices.slice(0, head.start), ...mesh.indices.slice(head.start + head.count)] : mesh.indices;
+  return { positions: shrunk, normals, skin, indices: Uint32Array.from(indices) };
 }
 
 function reportMarkdown(report: Report, spec: GarmentSpec, glbBytes: number | null): string {
@@ -342,9 +348,12 @@ async function buildOne(spec: GarmentSpec, size: SizeLabel): Promise<{ entry: Re
   // Skin: each welded vertex may follow the bones of every piece it belongs to.
   const regionOf = (piece: number): SkinRegion => pieceOf(pattern, mesh.pieces[piece]!.piece).region;
   const allowed = Array.from({ length: count }, (_, v) => mergeAllowed(pieceOfWelded(v).map(regionOf)));
-  const skin = computeSkin(result.positions, allowed, neighbourLists(count, result.triangles), body);
+  const garmentNeighbours = neighbourLists(count, result.triangles);
+  const skin = computeSkin(result.positions, allowed, garmentNeighbours, body);
   checkSkin(report, skin.joints, skin.weights, MAX_INFLUENCES);
   const normals = vertexNormals(result.positions, result.triangles);
+  const occlusion = bakeOcclusion(result.positions, normals, garmentNeighbours, field);
+  report.metric("meanOcclusion", occlusion.reduce((sum, value) => sum + value, 0) / Math.max(1, occlusion.length));
 
   // Render vertices: one per original pattern vertex, so every piece keeps its own UVs at a seam.
   const primitives: ExportPrimitive[] = [];
@@ -355,6 +364,7 @@ async function buildOne(spec: GarmentSpec, size: SizeLabel): Promise<{ entry: Re
     const uvCm: number[] = [];
     const joints: number[] = [];
     const weights: number[] = [];
+    const colors: number[] = [];
     const indices: number[] = [];
     result.triangles.forEach((triangle, t) => {
       const source = inputTriangles[result.triangleSource[t]!]!;
@@ -386,6 +396,7 @@ async function buildOne(spec: GarmentSpec, size: SizeLabel): Promise<{ entry: Re
       normals: Float32Array.from(vertexNormalsOut),
       uvCm: Float32Array.from(uvCm),
       skin: { joints: Uint16Array.from(joints), weights: Float32Array.from(weights) },
+      occlusion: Float32Array.from(colors),
       indices: Uint32Array.from(indices),
     });
   }

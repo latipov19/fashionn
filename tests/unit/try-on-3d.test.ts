@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Landmark } from "@/lib/try-on/geometry";
-import { blendLight, estimateLight, lightingFor } from "@/lib/try-on/light";
+import { fabricAlbedo } from "@/components/try-on/garment-3d";
+import { blendLight, cameraMatchFilter, estimateLight, lightingFor } from "@/lib/try-on/light";
 import type { Q, V3 } from "@/lib/try-on/quat";
 import { angleBetween, conjugate, fromBasis, fromUnitVectors, IDENTITY, multiply, rotate, slerp, v3 } from "@/lib/try-on/quat";
 import { solvePose, toRig, WorldSmoother } from "@/lib/try-on/skeleton";
@@ -127,6 +128,24 @@ describe("light estimate", () => {
 
   it("finds the brighter side", () => {
     expect(frame(80, 80, 80, 120).balance).toBeGreaterThan(0.2);
+  });
+
+  it("reads the picture's black and white points and matches the render to them", () => {
+    const dim = frame(40, 40, 40, 100);
+    expect(dim.black).toBeCloseTo(40 / 255, 2);
+    expect(dim.white).toBeCloseTo(140 / 255, 2);
+    // A lifted, low-contrast webcam picture asks for lower contrast; a full-range one leaves the render alone.
+    const lifted = cameraMatchFilter({ ...dim, black: 0.1, white: 0.8 });
+    expect(lifted).toMatch(/^contrast\(0\.7\d+\) brightness\(0\.9\d+\)$/);
+    expect(cameraMatchFilter({ ...dim, black: 0, white: 1 })).toBe("contrast(1.000) brightness(1.000)");
+  });
+
+  it("lifts a catalogue black to the darkest a dyed fabric really is, keeping lighter colours", () => {
+    const black = fabricAlbedo("#17171A");
+    expect(0.2126 * black.r + 0.7152 * black.g + 0.0722 * black.b).toBeCloseTo(0.038, 3);
+    expect(black.b).toBeGreaterThan(black.r);
+    const milk = fabricAlbedo("#EFE9DD");
+    expect(milk.getHexString()).toBe("efe9dd");
   });
 
   it("keeps exposure in a readable range and changes it gradually", () => {
