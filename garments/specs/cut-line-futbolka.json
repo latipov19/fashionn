@@ -1,0 +1,46 @@
+{
+  "id": "cut-line-futbolka",
+  "productHandle": "cut-line-futbolka",
+  "name": "Cut Line Futbolka",
+  "type": "tshirt",
+  "status": "prototype",
+  "fit": "relaxed",
+  "baseSize": "M",
+  "fabric": { "preset": "heavy-cotton-jersey", "weightGsm": 240, "composition": "Paxta 100%" },
+  "trimFabric": { "preset": "rib-knit" },
+  "measurements": {
+    "totalLength": { "cm": 70, "source": "size-chart", "note": "Demo oʻlcham jadvali (M), doʻkon egasi tasdiqlamagan." },
+    "chestCircumference": { "cm": 110, "source": "size-chart", "note": "Demo oʻlcham jadvali (M)." },
+    "shoulderWidth": { "cm": 48, "source": "size-chart", "note": "Demo oʻlcham jadvali (M)." },
+    "waistCircumference": { "cm": 110, "source": "estimated", "note": "Boxy kesim: tana toʻgʻri tushadi, bel = koʻkrak." },
+    "hemCircumference": { "cm": 110, "source": "estimated", "note": "Boxy kesim: etak = koʻkrak." },
+    "neckWidth": { "cm": 19, "source": "estimated", "note": "M oʻlchamdagi zich yoqali futbolka uchun odatiy." },
+    "frontNeckDepth": { "cm": 9.5, "source": "estimated" },
+    "backNeckDepth": { "cm": 2.5, "source": "estimated" },
+    "armholeDepth": { "cm": 23, "source": "estimated", "note": "Yelkasi tushgan boxy futbolka: oʻmiz chuqur." },
+    "sleeveLength": { "cm": 22, "source": "estimated", "note": "Yelka chokidan, tirsakdan yuqorida tugaydi." },
+    "upperArmCircumference": { "cm": 42, "source": "estimated" },
+    "sleeveOpening": { "cm": 38, "source": "estimated" },
+    "neckbandHeight": { "cm": 2.2, "source": "estimated" }
+  },
+  "grading": {
+    "source": "estimated",
+    "perStep": {
+      "totalLength": 2,
+      "chestCircumference": 6,
+      "shoulderWidth": 2,
+      "waistCircumference": 6,
+      "hemCircumference": 6,
+      "neckWidth": 0.5,
+      "armholeDepth": 1,
+      "sleeveLength": 0.5,
+      "upperArmCircumference": 1.5,
+      "sleeveOpening": 1
+    }
+  },
+  "construction": { "seamAllowanceCm": 1, "hemAllowanceCm": 2.5, "ribRatio": 0.85 },
+  "colors": [
+    { "slug": "qora", "hex": "#17171A" },
+    { "slug": "sut", "hex": "#EFE9DD" }
+  ]
+}

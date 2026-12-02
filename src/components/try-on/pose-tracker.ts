@@ -7,9 +7,12 @@ import type { Landmark } from "@/lib/try-on/geometry";
 const WASM_BASE = "/vendor/mediapipe/wasm";
 const MODEL_URL = "/vendor/mediapipe/pose_landmarker_lite.task";
 
+/** One person in one frame: image landmarks (normalised to the frame) and world landmarks (metres, origin between the hips). */
+export type PoseFrame = { image: Landmark[]; world: Landmark[] | undefined };
+
 export type PoseTracker = {
-  /** Landmarks of the most prominent person in this frame, or undefined when nobody is found. */
-  detect: (video: HTMLVideoElement, timeMs: number) => Landmark[] | undefined;
+  /** The most prominent person in this frame, or undefined when nobody is found. */
+  detect: (video: HTMLVideoElement, timeMs: number) => PoseFrame | undefined;
   close: () => void;
   delegate: "GPU" | "CPU";
 };
@@ -46,7 +49,8 @@ export async function createPoseTracker(): Promise<PoseTracker> {
     delegate,
     detect(video, timeMs) {
       const result = landmarker.detectForVideo(video, timeMs);
-      return result.landmarks[0];
+      const image = result.landmarks[0];
+      return image ? { image, world: result.worldLandmarks[0] } : undefined;
     },
     close() {
       landmarker.close();

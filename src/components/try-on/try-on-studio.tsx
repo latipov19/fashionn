@@ -5,17 +5,22 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState, useTransition } from "react";
 import { copy } from "@/content/copy";
 import { bodyFromLandmarks, LandmarkSmoother } from "@/lib/try-on/body";
-import type { GarmentProfile, TrackingState } from "@/lib/try-on/geometry";
+import type { GarmentProfile, PlacementOptions, TrackingState } from "@/lib/try-on/geometry";
 import { DEFAULT_PLACEMENT, garmentProfile, placeGarment } from "@/lib/try-on/geometry";
+import type { LightEstimate } from "@/lib/try-on/light";
+import { blendLight, estimateLight } from "@/lib/try-on/light";
 import type { GarmentRig } from "@/lib/try-on/rig";
 import { rigForCategory } from "@/lib/try-on/rig";
+import { solvePose, WorldSmoother } from "@/lib/try-on/skeleton";
+import type { Capsule } from "@/lib/try-on/warp";
 import { fitGarment } from "@/lib/try-on/warp";
 import type { TryOnResult } from "@/server/actions/try-on";
 import { tryOnAction } from "@/server/actions/try-on";
 import type { TryOnProduct } from "@/server/try-on/catalog";
 import type { BodyMasker } from "./body-masker";
+import type { Garment3D } from "./garment-3d";
 import type { PreparedGarment } from "./garment-renderer";
-import { drawGarment, prepareGarment } from "./garment-renderer";
+import { drawGarment, drawWearer, prepareGarment } from "./garment-renderer";
 import type { PoseTracker } from "./pose-tracker";
 import { useCamera } from "./use-camera";
 
@@ -24,6 +29,8 @@ const text = copy.tryOn;
 type Tracking = "off" | "loading" | "failed" | TrackingState;
 type Garment = { profile: GarmentProfile; prepared: PreparedGarment } | null;
 type Selection = { handle: string; color: string };
+/** The 3D garment's lifecycle for the selected product. */
+type ModelState = "none" | "loading" | "ready" | "failed";
 /**
  * How often the hair, face and skin mask is refreshed, in frames, from what a frame costs on this
  * device: every other frame when it keeps up, down to every fourth when it doesn't. The mask costs
@@ -31,6 +38,14 @@ type Selection = { handle: string; color: string };
  * at the camera's pace, and the cut-out still uses the current frame's pixels.
  */
 const maskInterval = (frameMs: number) => (frameMs > 40 ? 4 : frameMs > 28 ? 3 : 2);
+/** A 3D garment can be seen from the side, so it is placed on a body turned further than a flat packshot. */
+const PLACEMENT_3D: PlacementOptions = { ...DEFAULT_PLACEMENT, maxYaw: 1.15 };
+/** Frames between light estimates: the room's light changes slowly. */
+const LIGHT_INTERVAL = 12;
+/** Above this average frame cost the 3D garment drops its shadows and renders smaller. */
+const SLOW_FRAME_MS = 45;
+/** How long tracking may drop out before the garment fades and "lost" is shown. */
+const LOST_GRACE_MS = 400;
 
 /** The first colour with a cut-out, else the first colour. */
 function defaultColor(product: TryOnProduct): string {
@@ -53,29 +68,59 @@ async function loadGarment(url: string, rig: GarmentRig): Promise<Garment> {
   return profile ? { profile, prepared: prepareGarment(image, profile, rig) } : null;
 }
 
+/** A small canvas the camera frame is shrunk into for the light estimate. */
+let lightProbe: CanvasRenderingContext2D | null = null;
+function sampleLight(video: HTMLVideoElement): LightEstimate | null {
+  if (!lightProbe) {
+    const canvas = document.createElement("canvas");
+    canvas.width = 32;
+    canvas.height = 18;
+    lightProbe = canvas.getContext("2d", { willReadFrequently: true });
+  }
+  if (!lightProbe) return null;
+  lightProbe.drawImage(video, 0, 0, 32, 18);
+  return estimateLight(lightProbe.getImageData(0, 0, 32, 18).data, 32, 18);
+}
+
 /**
- * The try-on studio: the live camera with the selected garment laid on the shoulders (AR,
- * computed in this browser), the catalogue beside it, and an optional AI result for one photo the
- * visitor chooses to send. Per-frame work lives in refs; React state changes only when what the
- * visitor sees in words changes.
+ * The try-on studio: the live camera with the selected garment on the wearer, the catalogue
+ * beside it, and an optional AI result for one photo the visitor chooses to send.
+ *
+ * A product with a built 3D garment (docs/GARMENTS.md) is worn in 3D: its skinned GLB is posed
+ * from the wearer's world landmarks and drawn over the picture, with the wearer's face, hair,
+ * neck and hands cut back in front of it. Any other product with a cut-out packshot uses the 2D
+ * preview, which bends the packshot onto the body. Per-frame work lives in refs; React state
+ * changes only when what the visitor reads changes.
  */
 export function TryOnStudio({ products, initial, ai, exitHref }: { products: TryOnProduct[]; initial: Partial<Selection>; ai: { enabled: boolean; provider: string | null }; exitHref: string }) {
   const router = useRouter();
   const { video, state: cameraState, facing, cameras, start, stop, switchCamera } = useCamera();
   const canvas = useRef<HTMLCanvasElement>(null);
+  const glCanvas = useRef<HTMLCanvasElement>(null);
   const tracker = useRef<PoseTracker | null>(null);
   const masker = useRef<BodyMasker | null>(null);
   const garment = useRef<Garment>(null);
+  const garment3d = useRef<Garment3D | null>(null);
   const smoother = useRef(new LandmarkSmoother());
+  const worldSmoother = useRef(new WorldSmoother());
   const shown = useRef<{ state: Tracking; confidence: number }>({ state: "off", confidence: 0 });
+  /** Whether the 3D garment for the current selection is loaded and may be drawn. */
+  const modelReady = useRef(false);
+  const shortSleeves = useRef(false);
 
   const [tracking, setTracking] = useState<{ state: Tracking; confidence: number }>({ state: "off", confidence: 0 });
+  const [lost, setLost] = useState(false);
+  const [fps, setFps] = useState<number | null>(null);
   const startProduct = products.find((product) => product.handle === initial.handle) ?? products[0];
   const [selection, setSelection] = useState<Selection>(() =>
     startProduct ? { handle: startProduct.handle, color: startProduct.colors.some((color) => color.slug === initial.color) ? initial.color! : defaultColor(startProduct) } : { handle: "", color: "" },
   );
   /** The overlay URL whose cut-out is decoded and ready to draw. */
   const [loadedOverlay, setLoadedOverlay] = useState<string | null>(null);
+  /** The GLB that finished loading, and one that failed: the model's state is derived from these. */
+  const [readyUrl, setReadyUrl] = useState<string | null>(null);
+  const [failedUrl, setFailedUrl] = useState<string | null>(null);
+  const [webglFailed, setWebglFailed] = useState(false);
   const [consent, setConsent] = useState(false);
   const [aiResult, setAiResult] = useState<TryOnResult | null>(null);
   const [aiPending, startAi] = useTransition();
@@ -84,6 +129,9 @@ export function TryOnStudio({ products, initial, ai, exitHref }: { products: Try
   const color = product?.colors.find((item) => item.slug === selection.color);
   const live = cameraState === "live";
   const overlayReady = loadedOverlay !== null && loadedOverlay === color?.overlay;
+  const model = product?.model ?? null;
+  const use3d = Boolean(model) && !webglFailed && failedUrl !== model?.url;
+  const modelState: ModelState = !model ? "none" : failedUrl === model.url || webglFailed ? "failed" : readyUrl === model.url ? "ready" : "loading";
 
   const report = useCallback((state: Tracking, confidence = 0) => {
     const rounded = Math.round(confidence * 10) / 10;
@@ -92,10 +140,13 @@ export function TryOnStudio({ products, initial, ai, exitHref }: { products: Try
     setTracking({ state, confidence: rounded });
   }, []);
 
-  const resetFilters = useCallback(() => smoother.current.reset(), []);
+  const resetFilters = useCallback(() => {
+    smoother.current.reset();
+    worldSmoother.current.reset();
+  }, []);
   const category = product?.category ?? "";
 
-  // The garment for the selected colour, decoded and rigged once per selection.
+  // The 2D cut-out for the selected colour, decoded and rigged once per selection.
   useEffect(() => {
     let current = true;
     const url = color?.overlay;
@@ -114,6 +165,46 @@ export function TryOnStudio({ products, initial, ai, exitHref }: { products: Try
     };
   }, [color?.overlay, category, resetFilters]);
 
+  // The 3D garment: three.js and the GLB load only for a product that has one.
+  const modelUrl = use3d ? model!.url : null;
+  const colorHex = color?.hex ?? "#808080";
+  useEffect(() => {
+    modelReady.current = false;
+    shortSleeves.current = Boolean(model?.shortSleeves);
+    if (!modelUrl) return;
+    let current = true;
+    (async () => {
+      if (!garment3d.current) {
+        const surface = glCanvas.current;
+        if (!surface) return;
+        const { createGarment3D } = await import("./garment-3d");
+        try {
+          garment3d.current = createGarment3D(surface);
+        } catch (error) {
+          console.warn("WebGL unavailable, using the 2D preview", error);
+          if (current) setWebglFailed(true);
+          return;
+        }
+      }
+      await garment3d.current.load(modelUrl, colorHex);
+      if (!current) return;
+      modelReady.current = true;
+      setReadyUrl(modelUrl);
+    })().catch((error: unknown) => {
+      console.error("3D garment failed to load", error);
+      if (current) setFailedUrl(modelUrl);
+    });
+    return () => {
+      current = false;
+    };
+    // The colour is applied by the effect below, without reloading the model.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [modelUrl]);
+
+  useEffect(() => {
+    if (modelReady.current) garment3d.current?.setColor(colorHex);
+  }, [colorHex, modelState]);
+
   // Pose tracking: loaded the first time the camera goes live, kept while the page is open.
   useEffect(() => {
     if (!live || (tracker.current && masker.current)) return;
@@ -130,6 +221,21 @@ export function TryOnStudio({ products, initial, ai, exitHref }: { products: Try
         })
         .catch((error: unknown) => console.warn("body mask unavailable, drawing without it", error));
     };
+    // Development QA only: `?qa=synthetic&qaPose=…` swaps detection for known poses (synthetic-pose.ts).
+    // The literal NODE_ENV test lets the production build drop this block and its chunk entirely.
+    if (process.env.NODE_ENV !== "production") {
+      const query = new URLSearchParams(window.location.search);
+      if (query.get("qa") === "synthetic" && !tracker.current) {
+        import("./synthetic-pose").then(({ createSyntheticTracker }) => {
+          if (cancelled) return;
+          tracker.current = createSyntheticTracker(query.get("qaPose") ?? "down");
+          report("no_person");
+        });
+        return () => {
+          cancelled = true;
+        };
+      }
+    }
     if (tracker.current) loadMasker();
     else {
       report("loading");
@@ -157,15 +263,22 @@ export function TryOnStudio({ products, initial, ai, exitHref }: { products: Try
       tracker.current = null;
       masker.current?.close();
       masker.current = null;
+      garment3d.current?.dispose();
+      garment3d.current = null;
     },
     [],
   );
 
   // The frame loop: detect, place, smooth, draw. Runs only while the camera is live.
   useEffect(() => {
+    const surface3d = glCanvas.current;
+    const hide3d = () => {
+      if (surface3d) surface3d.dataset.visible = "false";
+    };
     if (!live) {
       const context = canvas.current?.getContext("2d");
       if (context && canvas.current) context.clearRect(0, 0, canvas.current.width, canvas.current.height);
+      hide3d();
       if (shown.current.state !== "loading" && shown.current.state !== "failed") report("off");
       return;
     }
@@ -174,6 +287,20 @@ export function TryOnStudio({ products, initial, ai, exitHref }: { products: Try
     /** Average cost of a fitted frame, ms. */
     let frameMs = 0;
     let lastVideoTime = -1;
+    let light: LightEstimate | null = null;
+    let quality: "high" | "low" = "high";
+    let lastSeen = 0;
+    let everTracked = false;
+    // True to start with, so the first frame clears a "lost" left from an earlier session.
+    let lostShown = true;
+    let frames = 0;
+    let fpsWindow = performance.now();
+    const setLostOnce = (value: boolean) => {
+      if (lostShown === value) return;
+      lostShown = value;
+      setLost(value);
+    };
+
     const draw = () => {
       frame = requestAnimationFrame(draw);
       const element = video.current;
@@ -181,7 +308,8 @@ export function TryOnStudio({ products, initial, ai, exitHref }: { products: Try
       const pose = tracker.current;
       if (!element || !surface || !pose || element.readyState < 2 || element.currentTime === lastVideoTime) return;
       lastVideoTime = element.currentTime;
-      const started = performance.now();
+      const now = performance.now();
+      const started = now;
       const width = element.videoWidth;
       const height = element.videoHeight;
       if (surface.width !== width || surface.height !== height) {
@@ -192,43 +320,112 @@ export function TryOnStudio({ products, initial, ai, exitHref }: { products: Try
       if (!context) return;
       context.setTransform(1, 0, 0, 1, 0, 0);
       context.clearRect(0, 0, width, height);
+      if (lostShown && !everTracked) setLostOnce(false);
 
-      let landmarks;
+      frames += 1;
+      if (now - fpsWindow >= 1000) {
+        setFps(Math.round((frames * 1000) / (now - fpsWindow)));
+        frames = 0;
+        fpsWindow = now;
+      }
+
+      let detected;
       try {
-        landmarks = pose.detect(element, performance.now());
+        detected = pose.detect(element, now);
       } catch (error) {
         console.error("pose detection failed", error);
         report("failed");
         cancelAnimationFrame(frame);
         return;
       }
+      const landmarks = detected?.image;
+      const threeD = modelReady.current && garment3d.current !== null;
       const current = garment.current;
-      // Without a cut-out there is nothing to place, but the tracking status still reports honestly.
+      // Without a garment there is nothing to place, but the tracking status still reports honestly.
       const profile: GarmentProfile = current?.profile ?? { left: 0, right: 1, top: 0, bottom: 1, centerX: 0.5, shoulderY: 0, shoulderWidth: 1 };
-      const placement = placeGarment(landmarks, { width, height }, profile, DEFAULT_PLACEMENT);
+      const placement = placeGarment(landmarks, { width, height }, profile, threeD ? PLACEMENT_3D : DEFAULT_PLACEMENT);
       report(placement.state, placement.confidence);
-      if (placement.state !== "tracking") {
-        resetFilters();
+      if (placement.state !== "tracking" || !landmarks) {
+        // A brief dropout keeps the last picture; a longer one fades the garment out and says so.
+        if (now - lastSeen > LOST_GRACE_MS) {
+          hide3d();
+          resetFilters();
+          if (everTracked) setLostOnce(true);
+        }
         return;
       }
-      if (!current || !landmarks) return;
+      lastSeen = now;
+      everTracked = true;
+      setLostOnce(false);
+
       const mask = masker.current;
       if (mask && count++ % maskInterval(frameMs) === 0) {
         try {
-          mask.update(element, performance.now());
+          mask.update(element, now);
         } catch (error) {
           console.warn("body mask failed, drawing without it", error);
           masker.current = null;
           mask.close();
         }
       }
-      // Bend the garment onto the smoothed body: torso to shoulders and hips, sleeves along the arms.
-      const body = bodyFromLandmarks(smoother.current.smooth(landmarks, performance.now() / 1000), { width, height });
-      // The masks may be a few frames old; the pixels cut out with them are always this frame's.
+      const smoothed = smoother.current.smooth(landmarks, now / 1000);
+      const body = bodyFromLandmarks(smoothed, { width, height });
       const masks = masker.current?.masks;
-      drawGarment(context, current.prepared, fitGarment(body, current.prepared.rig), masks ? { video: element, ...masks } : null);
+      const occluder = masks ? { video: element, ...masks } : null;
+
+      if (threeD && detected?.world) {
+        const solved = solvePose(worldSmoother.current.smooth(detected.world, now / 1000));
+        if (solved) {
+          if (!light || count % LIGHT_INTERVAL === 0) {
+            const sample = sampleLight(element);
+            if (sample) light = light ? blendLight(light, sample, 0.25) : sample;
+          }
+          const hipsSeen = (landmarks[23]?.visibility ?? 0) > 0.5 && (landmarks[24]?.visibility ?? 0) > 0.5;
+          const projected = garment3d.current!.render(
+            { width, height },
+            solved,
+            {
+              // Rig left is the wearer's left: landmark 11, on the image's right.
+              shoulderL: [smoothed[11]!.x * width, smoothed[11]!.y * height],
+              shoulderR: [smoothed[12]!.x * width, smoothed[12]!.y * height],
+              hipMid: hipsSeen ? [((smoothed[23]!.x + smoothed[24]!.x) / 2) * width, ((smoothed[23]!.y + smoothed[24]!.y) / 2) * height] : null,
+            },
+            light,
+          );
+          if (projected && surface3d) surface3d.dataset.visible = "true";
+          // The wearer in front of the garment: hair and face always; the neck above the collar;
+          // the hands past the cuffs; bare forearms below short sleeves.
+          if (projected && occluder) {
+            const capsules: Capsule[] = [{ points: [{ x: projected.neckBase[0], y: projected.neckBase[1] - projected.scale * 0.03 }, { x: projected.chin[0], y: projected.chin[1] }], radius: projected.scale * 0.065, roundStart: false }];
+            const hand = (wrist?: { x: number; y: number }, tip?: { x: number; y: number }) =>
+              wrist && tip ? capsules.push({ points: [wrist, tip], radius: projected.scale * 0.05, roundStart: true }) : undefined;
+            hand(body.wristLeft, body.handLeft);
+            hand(body.wristRight, body.handRight);
+            if (shortSleeves.current) {
+              for (const [elbow, wrist] of [
+                [body.elbowLeft, body.wristLeft],
+                [body.elbowRight, body.wristRight],
+              ] as const) {
+                if (elbow && wrist) capsules.push({ points: [elbow, wrist], radius: projected.scale * 0.05, roundStart: true });
+              }
+            }
+            drawWearer(context, occluder, capsules, true);
+          }
+        }
+      } else if (current) {
+        hide3d();
+        // Bend the 2D packshot onto the smoothed body: torso to shoulders and hips, sleeves along the arms.
+        drawGarment(context, current.prepared, fitGarment(body, current.prepared.rig), occluder);
+      }
+
       const spent = performance.now() - started;
       frameMs = frameMs ? frameMs * 0.9 + spent * 0.1 : spent;
+      // A device that cannot keep up gets a lighter 3D render instead of a stuttering one.
+      const wanted = frameMs > SLOW_FRAME_MS ? "low" : frameMs < SLOW_FRAME_MS * 0.6 ? "high" : quality;
+      if (wanted !== quality && threeD) {
+        quality = wanted;
+        garment3d.current?.setQuality(quality);
+      }
     };
     frame = requestAnimationFrame(draw);
     return () => cancelAnimationFrame(frame);
@@ -276,8 +473,36 @@ export function TryOnStudio({ products, initial, ai, exitHref }: { products: Try
 
   const cameraMessage = { denied: text.camera.denied, unavailable: text.camera.unavailable, busy: text.camera.busy, insecure: text.camera.insecure, error: text.camera.error } as const;
   const failure = cameraState in cameraMessage ? cameraMessage[cameraState as keyof typeof cameraMessage] : null;
-  const trackingText = tracking.state === "off" ? null : tracking.state === "loading" ? text.tracking.loading : tracking.state === "failed" ? text.tracking.failed : text.tracking[tracking.state];
-  const drawing = live && tracking.state === "tracking" && overlayReady;
+  const showing3d = use3d && modelState === "ready";
+  const trackingText =
+    tracking.state === "off"
+      ? null
+      : tracking.state === "loading"
+        ? text.tracking.loading
+        : tracking.state === "failed"
+          ? text.tracking.failed
+          : tracking.state === "no_person"
+            ? lost
+              ? text.tracking.lost
+              : text.tracking.detecting
+            : tracking.state === "tracking"
+              ? use3d && modelState === "loading"
+                ? text.tracking.garmentLoading
+                : showing3d
+                  ? text.tracking.active3d
+                  : text.tracking.tracking
+              : text.tracking[tracking.state];
+  const drawing = live && tracking.state === "tracking" && (showing3d || overlayReady);
+  const guide = live && tracking.state !== "tracking" && tracking.state !== "loading" && tracking.state !== "failed" ? (tracking.state === "turned" || tracking.state === "back" ? text.tracking.guideTurn : text.tracking.guide) : null;
+  const note = showing3d
+    ? `${text.model.note(model!.fabric)}${model!.status === "prototype" ? ` ${text.model.prototypeNote}` : ""}`
+    : webglFailed && model
+      ? text.model.webglFailed
+      : modelState === "failed"
+        ? text.model.loadFailed
+        : color?.overlay
+          ? text.ar.note
+          : text.ar.noOverlay;
 
   if (!product) return <p className="t-lead text-muted">{text.catalog.empty}</p>;
 
@@ -285,6 +510,7 @@ export function TryOnStudio({ products, initial, ai, exitHref }: { products: Try
     <div className="tryon">
       <section className="tryon-stage" aria-label={text.kicker} data-live={live} data-mirror={facing === "user"}>
         <video ref={video} className="tryon-video" playsInline muted aria-hidden="true" />
+        <canvas ref={glCanvas} className="tryon-canvas tryon-gl" data-visible="false" aria-hidden="true" />
         <canvas ref={canvas} className="tryon-canvas" aria-hidden="true" />
 
         {!live ? (
@@ -315,14 +541,20 @@ export function TryOnStudio({ products, initial, ai, exitHref }: { products: Try
                 {text.camera.live}
               </span>
               {trackingText ? (
-                <span className="tryon-chip" data-tone={tracking.state === "tracking" ? "ok" : tracking.state === "failed" ? "danger" : "wait"}>
+                <span className="tryon-chip" data-tone={tracking.state === "tracking" ? (use3d && modelState === "loading" ? "wait" : "ok") : tracking.state === "failed" || lost ? "danger" : "wait"}>
                   <i aria-hidden="true" />
                   {trackingText}
                   {tracking.state === "tracking" ? <span className="tryon-chip-note">{text.tracking.confidence(Math.round(tracking.confidence * 100))}</span> : null}
+                  {tracking.state === "tracking" && fps !== null ? <span className="tryon-chip-note">{text.tracking.fps(fps)}</span> : null}
                 </span>
               ) : null}
             </div>
-            {drawing ? <span className="tryon-badge">{text.ar.badge}</span> : null}
+            {guide ? <p className="tryon-guide glass-2">{guide}</p> : null}
+            {drawing ? (
+              <span className="tryon-badge">
+                {showing3d ? `${text.model.badge}${model!.status === "prototype" ? ` · ${text.model.prototype}` : ""}` : text.ar.badge}
+              </span>
+            ) : null}
             <div className="tryon-controls">
               {cameras > 1 ? (
                 <button type="button" className="tryon-round" onClick={switchCamera} aria-label={text.camera.switch} title={text.camera.switch}>
@@ -378,7 +610,7 @@ export function TryOnStudio({ products, initial, ai, exitHref }: { products: Try
                     </span>
                   </span>
                   <span className="tryon-product-tags">
-                    {ready ? <span className="tryon-tag">{text.catalog.arReady}</span> : null}
+                    {item.model ? <span className="tryon-tag tryon-tag-3d">{text.model.tag}</span> : ready ? <span className="tryon-tag">{text.catalog.arReady}</span> : null}
                     {item.isDemo ? <span className="demo-tag">{text.catalog.demo}</span> : null}
                   </span>
                 </button>
@@ -434,7 +666,7 @@ export function TryOnStudio({ products, initial, ai, exitHref }: { products: Try
           ))}
           <span className="t-small">{color?.name}</span>
         </div>
-        <p className="tryon-note t-small text-muted">{color?.overlay ? text.ar.note : text.ar.noOverlay}</p>
+        <p className="tryon-note t-small text-muted">{note}</p>
         <div className="tryon-bar-actions">
           <button type="button" className="btn btn-secondary tryon-btn-sm" onClick={reset}>
             {text.bar.reset}

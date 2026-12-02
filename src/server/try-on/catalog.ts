@@ -1,4 +1,5 @@
 import type { Slot } from "@/content/types";
+import { garmentForProduct } from "@/lib/garments/registry";
 import { formatUzs } from "@/lib/money";
 import type { CatalogProduct } from "../catalog";
 import { listProducts } from "../catalog";
@@ -23,6 +24,17 @@ export type TryOnColor = {
   overlay: string | null;
 };
 
+/** A built 3D garment (docs/GARMENTS.md): the GLB, and what the visitor should be told about it. */
+export type TryOnModel = {
+  url: string;
+  bytes: number;
+  /** A prototype is built from estimated measurements: its shape is real, its fit is not confirmed. */
+  status: "prototype" | "production";
+  fabric: string;
+  /** Short sleeves leave the forearms bare, so the wearer's arms are drawn in front of the torso. */
+  shortSleeves: boolean;
+};
+
 export type TryOnProduct = {
   handle: string;
   name: string;
@@ -30,6 +42,7 @@ export type TryOnProduct = {
   price: string;
   isDemo: boolean;
   colors: TryOnColor[];
+  model: TryOnModel | null;
 };
 
 function widthUrl(media: { url: string; srcSet: { url: string; width: number }[] }): string {
@@ -37,12 +50,16 @@ function widthUrl(media: { url: string; srcSet: { url: string; width: number }[]
 }
 
 function toTryOn(product: CatalogProduct): TryOnProduct {
+  const garment = garmentForProduct(product.handle);
   return {
     handle: product.handle,
     name: product.name,
     category: product.category,
     price: formatUzs(product.priceUzs),
     isDemo: product.isDemo,
+    model: garment
+      ? { url: garment.model.url, bytes: garment.model.bytes, status: garment.status, fabric: garment.fabric.label, shortSleeves: garment.type === "tshirt" }
+      : null,
     colors: product.colors.map((color) => {
       const lead = primaryMedia(color.media);
       const cutout = color.media.find((item) => item.role === "render" && !item.hidden);
@@ -51,12 +68,11 @@ function toTryOn(product: CatalogProduct): TryOnProduct {
   };
 }
 
-/** Published upper-body products from the live catalogue, the ones with a cut-out first. */
+/** Published upper-body products from the live catalogue: 3D garments first, then cut-outs, then the rest. */
 export async function listTryOnProducts(): Promise<TryOnProduct[]> {
   const products = (await listProducts()).filter((product) => TRY_ON_SLOTS.includes(product.slot));
-  const items = products.map(toTryOn);
-  const ready = (item: TryOnProduct) => item.colors.some((color) => color.overlay);
-  return [...items.filter(ready), ...items.filter((item) => !ready(item))];
+  const rank = (item: TryOnProduct) => (item.model ? 0 : item.colors.some((color) => color.overlay) ? 1 : 2);
+  return products.map(toTryOn).sort((a, b) => rank(a) - rank(b));
 }
 
 /** English nouns for the catalogue's upper-body categories, for models that read a garment description. */

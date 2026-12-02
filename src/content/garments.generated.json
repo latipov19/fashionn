@@ -1,0 +1,243 @@
+{
+  "version": 1,
+  "garments": [
+    {
+      "id": "cut-line-futbolka",
+      "productHandle": "cut-line-futbolka",
+      "name": "Cut Line Futbolka",
+      "type": "tshirt",
+      "status": "prototype",
+      "fit": "relaxed",
+      "baseSize": "M",
+      "fabric": {
+        "preset": "heavy-cotton-jersey",
+        "label": "Qalin paxta trikotaj",
+        "weightGsm": 240,
+        "composition": "Paxta 100%"
+      },
+      "model": {
+        "url": "/media/garments/cut-line-futbolka.glb",
+        "bytes": 847904,
+        "triangles": 5077,
+        "vertices": 2813
+      },
+      "pattern": {
+        "svg": "garments/out/cut-line-futbolka/pattern-M.svg",
+        "pieces": 5,
+        "seams": 12
+      },
+      "colors": [
+        {
+          "slug": "qora",
+          "hex": "#17171A"
+        },
+        {
+          "slug": "sut",
+          "hex": "#EFE9DD"
+        }
+      ],
+      "measurements": {
+        "totalLength": {
+          "cm": 70,
+          "source": "size-chart"
+        },
+        "chestCircumference": {
+          "cm": 110,
+          "source": "size-chart"
+        },
+        "shoulderWidth": {
+          "cm": 48,
+          "source": "size-chart"
+        },
+        "waistCircumference": {
+          "cm": 110,
+          "source": "estimated"
+        },
+        "hemCircumference": {
+          "cm": 110,
+          "source": "estimated"
+        },
+        "neckWidth": {
+          "cm": 19,
+          "source": "estimated"
+        },
+        "frontNeckDepth": {
+          "cm": 9.5,
+          "source": "estimated"
+        },
+        "backNeckDepth": {
+          "cm": 2.5,
+          "source": "estimated"
+        },
+        "armholeDepth": {
+          "cm": 23,
+          "source": "estimated"
+        },
+        "sleeveLength": {
+          "cm": 22,
+          "source": "estimated"
+        },
+        "upperArmCircumference": {
+          "cm": 42,
+          "source": "estimated"
+        },
+        "sleeveOpening": {
+          "cm": 38,
+          "source": "estimated"
+        },
+        "neckbandHeight": {
+          "cm": 2.2,
+          "source": "estimated"
+        }
+      },
+      "rig": {
+        "type": "vybeverse-humanoid",
+        "version": 1,
+        "aPoseDegrees": 30
+      },
+      "validation": {
+        "errors": 0,
+        "warnings": 3,
+        "productionReady": false
+      },
+      "builtAt": "2026-12-02T17:31:03.435Z"
+    },
+    {
+      "id": "noir-oversize-hudi",
+      "productHandle": "noir-oversize-hudi",
+      "name": "Noir Oversize Hudi",
+      "type": "hoodie",
+      "status": "prototype",
+      "fit": "oversized",
+      "baseSize": "M",
+      "fabric": {
+        "preset": "heavy-cotton-fleece",
+        "label": "Qalin paxta flis",
+        "weightGsm": 420,
+        "composition": "Paxta 80%, poliester 20%"
+      },
+      "model": {
+        "url": "/media/garments/noir-oversize-hudi.glb",
+        "bytes": 919920,
+        "triangles": 7163,
+        "vertices": 3959
+      },
+      "pattern": {
+        "svg": "garments/out/noir-oversize-hudi/pattern-M.svg",
+        "pieces": 12,
+        "seams": 21
+      },
+      "colors": [
+        {
+          "slug": "qora",
+          "hex": "#17171A"
+        },
+        {
+          "slug": "grafit",
+          "hex": "#3C3E44"
+        }
+      ],
+      "measurements": {
+        "totalLength": {
+          "cm": 70,
+          "source": "size-chart"
+        },
+        "chestCircumference": {
+          "cm": 110,
+          "source": "size-chart"
+        },
+        "shoulderWidth": {
+          "cm": 48,
+          "source": "size-chart"
+        },
+        "waistCircumference": {
+          "cm": 108,
+          "source": "estimated"
+        },
+        "hemCircumference": {
+          "cm": 104,
+          "source": "estimated"
+        },
+        "neckWidth": {
+          "cm": 20,
+          "source": "estimated"
+        },
+        "frontNeckDepth": {
+          "cm": 9,
+          "source": "estimated"
+        },
+        "backNeckDepth": {
+          "cm": 2.5,
+          "source": "estimated"
+        },
+        "armholeDepth": {
+          "cm": 25,
+          "source": "estimated"
+        },
+        "sleeveLength": {
+          "cm": 62,
+          "source": "estimated"
+        },
+        "upperArmCircumference": {
+          "cm": 44,
+          "source": "estimated"
+        },
+        "elbowCircumference": {
+          "cm": 36,
+          "source": "estimated"
+        },
+        "cuffCircumference": {
+          "cm": 20,
+          "source": "estimated"
+        },
+        "cuffHeight": {
+          "cm": 7,
+          "source": "estimated"
+        },
+        "waistbandCircumference": {
+          "cm": 92,
+          "source": "estimated"
+        },
+        "waistbandHeight": {
+          "cm": 7,
+          "source": "estimated"
+        },
+        "hoodHeight": {
+          "cm": 36,
+          "source": "estimated"
+        },
+        "hoodDepth": {
+          "cm": 26,
+          "source": "estimated"
+        },
+        "pocketWidth": {
+          "cm": 36,
+          "source": "estimated"
+        },
+        "pocketTopWidth": {
+          "cm": 26,
+          "source": "estimated"
+        },
+        "pocketHeight": {
+          "cm": 20,
+          "source": "estimated"
+        },
+        "pocketPosition": {
+          "cm": 2,
+          "source": "estimated"
+        }
+      },
+      "rig": {
+        "type": "vybeverse-humanoid",
+        "version": 1,
+        "aPoseDegrees": 30
+      },
+      "validation": {
+        "errors": 0,
+        "warnings": 4,
+        "productionReady": false
+      },
+      "builtAt": "2026-12-02T17:31:58.869Z"
+    }
+  ]
+}

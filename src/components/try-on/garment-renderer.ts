@@ -86,7 +86,7 @@ let scratch: [HTMLCanvasElement, CanvasRenderingContext2D] | null = null;
  * Draws the camera frame's pixels where the skin mask meets the given capsules (plus, when asked,
  * all of the hair and face), so those parts of the wearer show in front of what is already drawn.
  */
-function drawWearer(context: CanvasRenderingContext2D, occluder: Occluder, capsules: readonly Capsule[], withHead: boolean) {
+export function drawWearer(context: CanvasRenderingContext2D, occluder: Occluder, capsules: readonly Capsule[], withHead: boolean) {
   const { width, height } = context.canvas;
   if (!scratch) scratch = canvasOf(width, height);
   const [layer, g] = scratch;

@@ -1,0 +1,60 @@
+{
+  "id": "noir-oversize-hudi",
+  "productHandle": "noir-oversize-hudi",
+  "name": "Noir Oversize Hudi",
+  "type": "hoodie",
+  "status": "prototype",
+  "fit": "oversized",
+  "baseSize": "M",
+  "fabric": { "preset": "heavy-cotton-fleece", "weightGsm": 420, "composition": "Paxta 80%, poliester 20%" },
+  "trimFabric": { "preset": "rib-knit" },
+  "measurements": {
+    "totalLength": { "cm": 70, "source": "size-chart", "note": "Demo oʻlcham jadvali (M), doʻkon egasi tasdiqlamagan." },
+    "chestCircumference": { "cm": 110, "source": "size-chart", "note": "Demo oʻlcham jadvali (M)." },
+    "shoulderWidth": { "cm": 48, "source": "size-chart", "note": "Demo oʻlcham jadvali (M)." },
+    "waistCircumference": { "cm": 108, "source": "estimated" },
+    "hemCircumference": { "cm": 104, "source": "estimated", "note": "Belbogʻ tikiladigan joyda." },
+    "neckWidth": { "cm": 20, "source": "estimated" },
+    "frontNeckDepth": { "cm": 9, "source": "estimated" },
+    "backNeckDepth": { "cm": 2.5, "source": "estimated" },
+    "armholeDepth": { "cm": 25, "source": "estimated" },
+    "sleeveLength": { "cm": 62, "source": "estimated", "note": "Manjet bilan." },
+    "upperArmCircumference": { "cm": 44, "source": "estimated" },
+    "elbowCircumference": { "cm": 36, "source": "estimated" },
+    "cuffCircumference": { "cm": 20, "source": "estimated", "note": "Choʻzilmagan holatda." },
+    "cuffHeight": { "cm": 7, "source": "estimated" },
+    "waistbandCircumference": { "cm": 92, "source": "estimated", "note": "Choʻzilmagan holatda." },
+    "waistbandHeight": { "cm": 7, "source": "estimated" },
+    "hoodHeight": { "cm": 36, "source": "estimated" },
+    "hoodDepth": { "cm": 26, "source": "estimated" },
+    "pocketWidth": { "cm": 36, "source": "estimated" },
+    "pocketTopWidth": { "cm": 26, "source": "estimated" },
+    "pocketHeight": { "cm": 20, "source": "estimated" },
+    "pocketPosition": { "cm": 2, "source": "estimated", "note": "Belbogʻ chokidan choʻntakning pastki chokigacha." }
+  },
+  "grading": {
+    "source": "estimated",
+    "perStep": {
+      "totalLength": 2,
+      "chestCircumference": 6,
+      "shoulderWidth": 2,
+      "waistCircumference": 6,
+      "hemCircumference": 6,
+      "neckWidth": 0.5,
+      "armholeDepth": 1,
+      "sleeveLength": 1,
+      "upperArmCircumference": 1.5,
+      "elbowCircumference": 1,
+      "waistbandCircumference": 5,
+      "hoodHeight": 0.5,
+      "hoodDepth": 0.5,
+      "pocketWidth": 1,
+      "pocketTopWidth": 1
+    }
+  },
+  "construction": { "seamAllowanceCm": 1, "hemAllowanceCm": 0, "ribRatio": 0.85 },
+  "colors": [
+    { "slug": "qora", "hex": "#17171A" },
+    { "slug": "grafit", "hex": "#3C3E44" }
+  ]
+}

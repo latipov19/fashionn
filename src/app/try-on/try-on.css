@@ -28,6 +28,10 @@
 .tryon-video { opacity: 0; transition: opacity var(--d-3) var(--ease-out); }
 .tryon-stage[data-live="true"] .tryon-video { opacity: 1; }
 .tryon-canvas { z-index: 1; pointer-events: none; }
+/* The 3D garment layer: fades out when tracking is lost rather than freezing in place, and is
+   softened by a fraction of a pixel so its edges sit in a webcam picture instead of on it. */
+.tryon-gl { opacity: 1; filter: blur(.35px); transition: opacity var(--d-3) var(--ease-out); }
+.tryon-gl[data-visible="false"] { opacity: 0; }
 /* The front camera reads like a mirror; the overlay is mirrored with it, so both stay aligned. */
 .tryon-stage[data-mirror="true"] :is(.tryon-video, .tryon-canvas) { transform: scaleX(-1); }
 
@@ -50,10 +54,18 @@
 .tryon-chip i { width: 8px; height: 8px; border-radius: 50%; background: #f2c14e; }
 .tryon-chip[data-tone="ok"] i { background: #5fd068; }
 .tryon-chip[data-tone="danger"] i { background: #ff7b72; }
-.tryon-chip-note { font-weight: 400; opacity: .75; }
+.tryon-chip-note { font-weight: 400; opacity: .75; white-space: nowrap; }
+/* On a phone the chip keeps to one line: the frame rate is a detail for larger screens. */
+@media (max-width: 40rem) { .tryon-chip-note + .tryon-chip-note { display: none; } }
 .tryon-badge {
   position: absolute; z-index: 2; left: var(--s-3); bottom: var(--s-3); padding: 4px 10px; border-radius: var(--r-pill);
   font-size: 10px; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; color: #f5f5f3; background: rgb(8 9 12 / .62); border: 1px solid rgb(255 255 255 / .2);
+}
+/* Positioning help while nobody is tracked: centred low on the stage, out of the way of the body. */
+.tryon-guide {
+  position: absolute; z-index: 2; left: 50%; bottom: var(--s-5); translate: -50% 0; width: min(440px, calc(100% - 2 * var(--s-4)));
+  margin: 0; padding: var(--s-3) var(--s-4); border-radius: var(--r-md); text-align: center; font-size: var(--t-small); line-height: 1.45;
+  animation: vv-rise var(--d-4) var(--ease-out);
 }
 .tryon-controls { position: absolute; z-index: 2; right: var(--s-3); bottom: var(--s-3); display: flex; gap: var(--s-2); }
 .tryon-round {
@@ -88,6 +100,7 @@
 .tryon-product-name { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tryon-product-tags { display: grid; gap: 4px; justify-items: end; }
 .tryon-tag { padding: 1px 7px; border-radius: var(--r-pill); font-size: 10px; font-weight: 700; letter-spacing: .12em; border: 1px solid currentColor; }
+.tryon-tag-3d { background: var(--accent); color: var(--accent-fg); border-color: var(--accent); }
 
 .tryon-ai { display: grid; gap: var(--s-3); padding-top: var(--s-4); border-top: 1px solid var(--glass-edge); }
 .tryon-consent { display: flex; gap: var(--s-3); align-items: flex-start; font-size: var(--t-small); cursor: pointer; }
