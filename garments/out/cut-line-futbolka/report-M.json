@@ -1,0 +1,80 @@
+{
+  "garment": "cut-line-futbolka",
+  "size": "M",
+  "findings": [
+    {
+      "level": "warning",
+      "area": "spec",
+      "message": "Prototip: 10 ta oʻlcham haqiqiy namunadan oʻlchanmagan (Bel aylanasi, Etak aylanasi, Yoqa kengligi, Old yoqa chuqurligi, Orqa yoqa chuqurligi, Yeng oʻmizi chuqurligi, Yeng uzunligi, Yengning yuqori aylanasi, Yeng ogʻzi aylanasi, Yoqa tasmasi balandligi)."
+    },
+    {
+      "level": "info",
+      "area": "spec",
+      "message": "3 ta oʻlcham doʻkonning oʻlcham jadvalidan olingan."
+    },
+    {
+      "level": "warning",
+      "area": "spec",
+      "message": "Fit \"relaxed\" deb yozilgan, lekin koʻkrakdagi erkinlik 12.0 sm (M tanada); \"relaxed\" uchun 14–22 sm kerak. Bu oʻlchamlar bilan kiyim \"regular\" boʻlib turadi."
+    },
+    {
+      "level": "info",
+      "area": "pattern",
+      "message": "Yelka qiyaligi 4 sm (HPS dan yelka uchigacha): spec'da oʻlchami yoʻq, trikotaj ustki kiyim uchun odatiy qiymat."
+    },
+    {
+      "level": "info",
+      "area": "pattern",
+      "message": "Bel HPS dan 42 sm pastda olinadi (oʻlchash yoʻriqnomasiga koʻra)."
+    },
+    {
+      "level": "info",
+      "area": "pattern",
+      "message": "Old va orqa yeng oʻmizi bir xil chizilgan; haqiqiy lekaloda old oʻmiz odatda chuqurroq boʻladi."
+    },
+    {
+      "level": "info",
+      "area": "pattern",
+      "message": "Yeng kallagining ease'i 0 sm (trikotaj uchun)."
+    },
+    {
+      "level": "info",
+      "area": "pattern",
+      "message": "Etak buklab tikiladi: 3D'da bitta qatlam, buklash haqi faqat lekalo varagʻida."
+    },
+    {
+      "level": "warning",
+      "area": "mesh",
+      "message": "33 ta qirra matoning ruxsat etilgan choʻzilishidan ortiq choʻzilgan (front: 29, sleeve_L: 2, sleeve_R: 2)."
+    }
+  ],
+  "metrics": {
+    "chestEaseCm": 12,
+    "ribRatio:Yoqa tasmasi": 0.85,
+    "derived:totalLength": 70,
+    "derived:chestCircumference": 110,
+    "derived:hemCircumference": 110,
+    "derived:shoulderWidth": 48,
+    "derived:neckWidth": 19,
+    "derived:armholeDepth": 23,
+    "derived:sleeveLength": 22,
+    "derived:upperArmCircumference": 41.116,
+    "derived:sleeveOpening": 38,
+    "derived:neckbandHeight": 2.2,
+    "vertices": 2613,
+    "triangles": 5077,
+    "simulationSeconds": 28.373,
+    "seamGapBeforeWeldMm": 5.221,
+    "boundaryEdges": 153,
+    "verticesInsideBody": 0,
+    "deepestPenetrationMm": 0,
+    "stretchP50": 1.005,
+    "stretchP99": 1.196,
+    "stretchMax": 1.49,
+    "overstretchedEdges": 33,
+    "garmentHeightM": 0.677,
+    "glbKilobytes": 828.031,
+    "buildSeconds": 36.711
+  },
+  "productionReady": false
+}
