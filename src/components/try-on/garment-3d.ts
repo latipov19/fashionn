@@ -52,11 +52,16 @@ export type Garment3D = {
 };
 
 /**
- * The darkest a dyed textile really is. "Black" cotton fleece reflects about 3 to 5 % of light;
- * a catalogue hex such as #17171A decodes to under 1 %, which renders as a flat hole with no
- * folds. Darker colours are lifted to this floor, keeping their hue.
+ * The darkest base colour a garment is drawn with. A catalogue black such as #17171A decodes to
+ * under 1 %, which hides the folds; highlights and fuzz then add to this, as on real black cotton.
+ * Darker colours are lifted to this floor, keeping their hue.
  */
-const MIN_FABRIC_ALBEDO = 0.038;
+const MIN_FABRIC_ALBEDO = 0.012;
+
+/** Highlights against solid plastic: a weave scatters most of them, and at full strength they grey out black. */
+const FABRIC_SPECULAR = 0.4;
+/** Fuzz against the fabric's own colour. */
+const FABRIC_SHEEN = 0.5;
 
 export function fabricAlbedo(hex: string): THREE.Color {
   const color = new THREE.Color(hex);
@@ -156,6 +161,12 @@ export function createGarment3D(canvas: HTMLCanvasElement): Garment3D {
     for (const material of rig.garmentMaterials) material.color.copy(albedo);
     // Rib trim is knitted from the same yarn, a shade darker for its deeper texture.
     for (const material of rig.trimMaterials) material.color.copy(albedo).multiplyScalar(0.88);
+    for (const material of [...rig.garmentMaterials, ...rig.trimMaterials]) {
+      if (!(material instanceof THREE.MeshPhysicalMaterial)) continue;
+      // The file's fuzz is tinted for the colour it was built in; it has to follow the one on show.
+      material.sheenColor.copy(material.color).multiplyScalar(FABRIC_SHEEN);
+      material.specularIntensity = FABRIC_SPECULAR;
+    }
   };
 
   const load = async (url: string, color: string) => {

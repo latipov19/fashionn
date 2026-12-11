@@ -20,7 +20,7 @@ Legend: [x] done and verified, [~] partly done, [ ] not started.
 - [ ] `/products/[handle]`
 - [ ] `/cart`
 - [x] Sunray Portal 3D scene and fallback (desktop and phone Chrome; real devices are Stage 4)
-- [~] Unit, e2e and axe checks: unit tests pass; e2e and axe not written yet
+- [~] Unit, e2e and axe checks: unit tests pass; e2e covers the try-on; axe not written yet
 
 ## Stage 1b: premium visuals from the owner's references
 

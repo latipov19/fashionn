@@ -72,17 +72,19 @@ Har bir xulosa uch xil belgi bilan yozilgan:
 
 **1-jadval. Nima uchun yassi: `noir-oversize-hudi`, koʻkrak qismi**
 
-| Oʻlchov | Bizning 3D | Mahsulot surati |
-| --- | --- | --- |
-| Umumiy yorugʻ-soya farqi | 2,8 % | 13,8 % |
-| Burma va chok farqi | 1,3 % | 8,8 % |
-| Oʻrtacha yorqinlik (0 qora, 255 oq) | 63 | 24 |
+| Oʻlchov | Audit paytida | 1.2 qadamdan keyin | Mahsulot surati |
+| --- | --- | --- | --- |
+| Umumiy yorugʻ-soya farqi | 2,8 % | 13,9 % | 13,8 % |
+| Burma va chok farqi | 1,3 % | 3,4 % | 8,8 % |
+| Oʻrtacha yorqinlik (0 qora, 255 oq) | 63 | 36 | 24 |
+
+**Tuzatish (2026-12-11).** Audit bu jadvalning asosiy sababini topa olmagan edi. Asl sabab `9b9a4eb` dagi xato: GLB fayllarga soya maʼlumoti (`COLOR_0`) boʻsh yozilgan, brauzer uni 0 deb oʻqib, mato rangini butunlay oʻchirgan. Shu sababli hamma rang bir xil tekis kulrang chiqqan. 1.2 qadamdagi rang testi buni topdi, xato tuzatildi. Quyidagi birinchi ikki sabab burmalarga hali ham taʼsir qiladi.
 
 Sabablari:
 
 - Modelda choklar, ip, bogʻich va mayda burmalar yoʻq. Toʻr katagi 2 sm, undan mayda burma sigʻmaydi.
 - Mato fakturasi 1,5 metrdan bitta ustun uchun 1 piksel chiqadi, koʻrinishi uchun kamida 2 kerak.
-- Qora rang ataylab ochartirilgan: burmalar koʻrinsin deb qilingan, natijada kulrang boʻlib qolgan.
+- Qora rang ataylab ochartirilgan: burmalar koʻrinsin deb qilingan, natijada kulrang boʻlib qolgan. Bu ham shu xato ustida sozlangan edi, 1.2 qadamda qayta sozlandi.
 
 ## 7. Nega AI boʻlimi "ulanmagan" deydi (VERIFIED)
 

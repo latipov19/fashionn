@@ -199,11 +199,13 @@ export function TryOnStudio({ products, initial, ai, exitHref }: { products: Try
         const surface = glCanvas.current;
         if (!surface) return;
         const { createGarment3D } = await import("./garment-3d");
+        // Another garment was chosen, or the page left, while the code downloaded: that run opens the renderer.
+        if (!current) return;
         try {
           garment3d.current = createGarment3D(surface);
         } catch (error) {
           console.warn("WebGL unavailable, using the 2D preview", error);
-          if (current) setWebglFailed(true);
+          setWebglFailed(true);
           return;
         }
       }

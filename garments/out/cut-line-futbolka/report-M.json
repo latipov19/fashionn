@@ -63,7 +63,7 @@
     "derived:neckbandHeight": 2.2,
     "vertices": 2613,
     "triangles": 5077,
-    "simulationSeconds": 43.5,
+    "simulationSeconds": 42.996,
     "seamGapBeforeWeldMm": 5.221,
     "boundaryEdges": 153,
     "verticesInsideBody": 0,
@@ -74,8 +74,8 @@
     "overstretchedEdges": 33,
     "meanOcclusion": 0.891,
     "garmentHeightM": 0.677,
-    "glbKilobytes": 857.602,
-    "buildSeconds": 57.594
+    "glbKilobytes": 857.605,
+    "buildSeconds": 54.605
   },
   "productionReady": false
 }

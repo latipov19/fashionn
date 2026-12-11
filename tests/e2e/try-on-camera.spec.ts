@@ -1,30 +1,16 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test } from "@playwright/test";
+import { copy } from "@/content/copy";
+import { FAKE_CAMERA, hydrated, startCamera } from "./helpers";
 
 /*
  * The camera on /try-on, with the browser's fake camera. Reaching the page through a link is the
  * case that once broke: the browser keeps the Permissions-Policy of the page the visitor landed on.
  */
-test.use({
-  permissions: ["camera"],
-  launchOptions: { args: ["--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream"] },
-});
+test.use(FAKE_CAMERA);
 
 // About once in fifty starts Chrome drops its own fake camera, for every page, until it is restarted.
 // A retry gets a new browser. A camera the page may not use fails both times.
 test.describe.configure({ retries: 1 });
-
-/** Waits until React runs the page: before that a link loads a new document and the button does nothing. */
-async function hydrated(page: Page, selector: string): Promise<void> {
-  await page.waitForFunction((query) => {
-    const element = document.querySelector(query);
-    return element !== null && Object.keys(element).some((key) => key.startsWith("__reactProps"));
-  }, selector);
-}
-
-async function startCamera(page: Page): Promise<void> {
-  await page.locator(".tryon-gate .btn-primary").click();
-  await expect(page.locator(".tryon-stage")).toHaveAttribute("data-live", "true", { timeout: 15_000 });
-}
 
 for (const from of ["/", "/shop", "/products/noir-oversize-hudi", "/showroom"]) {
   test(`the camera starts on /try-on reached by a link from ${from}`, async ({ page }) => {
@@ -64,4 +50,45 @@ test("the camera stays off until the button is pressed, and goes off on leaving"
   await page.locator('a[href="/about"]').first().evaluate((link: HTMLElement) => link.click());
   await page.waitForURL("**/about");
   await expect.poll(tracks).toEqual(["ended"]);
+});
+
+test("a refused camera says what to do, and can be tried again", async ({ page }) => {
+  await page.addInitScript(() => {
+    const devices = navigator.mediaDevices;
+    const original = devices.getUserMedia.bind(devices);
+    let refusals = 0;
+    devices.getUserMedia = (constraints) => (refusals++ === 0 ? Promise.reject(new DOMException("refused", "NotAllowedError")) : original(constraints));
+  });
+  await page.goto("/try-on");
+  const button = page.locator(".tryon-gate .btn-primary");
+  await hydrated(page, ".tryon-gate .btn-primary");
+  await button.click();
+  await expect(page.locator(".tryon-gate .tryon-alert")).toHaveText(copy.tryOn.camera.denied);
+  await expect(button).toHaveText(copy.tryOn.camera.retry);
+  await startCamera(page);
+});
+
+test("body tracking that fails to load is reported, and the camera stays on", async ({ page }) => {
+  await page.route("**/vendor/mediapipe/**", (route) => route.abort());
+  await page.goto("/try-on");
+  await startCamera(page);
+  await expect(page.locator(".tryon-status")).toContainText(copy.tryOn.tracking.failed, { timeout: 20_000 });
+  await expect(page.locator(".tryon-stage")).toHaveAttribute("data-live", "true");
+});
+
+test("nothing from the camera leaves the browser", async ({ page, baseURL }) => {
+  await page.goto("/try-on");
+  await hydrated(page, ".tryon-gate .btn-primary");
+  const suspicious: string[] = [];
+  page.on("request", (request) => {
+    const url = new URL(request.url());
+    if (!["http:", "https:"].includes(url.protocol)) return;
+    const ours = url.origin === new URL(baseURL!).origin;
+    // The development server's own messages aside, live try-on only ever reads.
+    if (!ours || (request.method() !== "GET" && !url.pathname.startsWith("/__nextjs"))) suspicious.push(`${request.method()} ${request.url()}`);
+  });
+  await startCamera(page);
+  await expect(page.locator(".tryon-status")).toContainText(copy.tryOn.tracking.detecting, { timeout: 20_000 });
+  await page.waitForTimeout(3000);
+  expect(suspicious).toEqual([]);
 });

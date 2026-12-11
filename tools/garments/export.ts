@@ -115,6 +115,10 @@ export async function exportGarment(input: ExportInput): Promise<{ glb: Uint8Arr
   let triangles = 0;
   let vertices = 0;
   for (const primitive of input.primitives) {
+    // A browser reads a missing value as 0, so one attribute left short draws the garment wrong without any error.
+    const count = primitive.positions.length / 3;
+    const lengths = { normals: primitive.normals.length / 3, uv: primitive.uvCm.length / 2, joints: primitive.skin.joints.length / 4, weights: primitive.skin.weights.length / 4, occlusion: primitive.occlusion.length / 3 };
+    for (const [name, length] of Object.entries(lengths)) if (length !== count) throw new Error(`${primitive.name}: ${name} covers ${length} of ${count} vertices`);
     const surface = surfaceFor(primitive.fabric.kind, primitive.fabric.id);
     const uv = Float32Array.from(primitive.uvCm, (value) => value / surface.tileCm);
     const prim = doc

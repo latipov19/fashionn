@@ -379,6 +379,8 @@ async function buildOne(spec: GarmentSpec, size: SizeLabel): Promise<{ entry: Re
           positions.push(result.positions[welded * 3]!, result.positions[welded * 3 + 1]!, result.positions[welded * 3 + 2]!);
           vertexNormalsOut.push(normals[welded * 3]!, normals[welded * 3 + 1]!, normals[welded * 3 + 2]!);
           uvCm.push(uv[original * 2]!, uv[original * 2 + 1]!);
+          const shade = occlusion[welded]!;
+          colors.push(shade, shade, shade);
           for (let k = 0; k < MAX_INFLUENCES; k += 1) {
             joints.push(skin.joints[welded * MAX_INFLUENCES + k]!);
             weights.push(skin.weights[welded * MAX_INFLUENCES + k]!);

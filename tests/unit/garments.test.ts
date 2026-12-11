@@ -267,4 +267,21 @@ describe("built garments", () => {
       expect(document.getRoot().listMaterials().find((material) => material.getName() === entry.fabric.preset)?.getNormalTexture()).not.toBeNull();
     }
   });
+
+  it("carry a whole set of values for every vertex, and real shading in their vertex colours", async () => {
+    for (const entry of registry.garments) {
+      const document = await readGarment(new Uint8Array(readFileSync(path.join("public", entry.model.url))));
+      const garment = document.getRoot().listNodes().find((node) => node.getName() === "garment")!.getMesh()!;
+      for (const primitive of garment.listPrimitives()) {
+        const count = primitive.getAttribute("POSITION")!.getCount();
+        for (const name of primitive.listSemantics()) expect(primitive.getAttribute(name)!.getCount(), `${entry.id} ${name}`).toBe(count);
+      }
+      // These multiply the fabric colour: 0 paints the garment black whatever its colour, 1 everywhere is no shading.
+      const shades = garment.listPrimitives().flatMap((primitive) => [...primitive.getAttribute("COLOR_0")!.getArray()!]);
+      const darkest = shades.reduce((low, shade) => Math.min(low, shade), 1);
+      const lightest = shades.reduce((high, shade) => Math.max(high, shade), 0);
+      expect(darkest, entry.id).toBeGreaterThan(0);
+      expect(darkest, entry.id).toBeLessThan(lightest * 0.9);
+    }
+  });
 });

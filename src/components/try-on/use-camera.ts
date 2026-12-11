@@ -72,6 +72,9 @@ export function useCamera() {
           element.srcObject = next;
           await element.play().catch(() => undefined);
         }
+        // While the picture was starting the visitor may have stopped it, or the camera may have gone
+        // away. Either has already released the stream and said so; "live" must not be put over it.
+        if (id !== attempt.current || stream.current !== next) return;
         setFacing(wanted);
         setState("live");
         // Labels and counts are only reliable after permission is granted.

@@ -140,9 +140,9 @@ describe("light estimate", () => {
     expect(cameraMatchFilter({ ...dim, black: 0, white: 1 })).toBe("contrast(1.000) brightness(1.000)");
   });
 
-  it("lifts a catalogue black to the darkest a dyed fabric really is, keeping lighter colours", () => {
+  it("lifts a catalogue black enough to show its folds, keeping lighter colours", () => {
     const black = fabricAlbedo("#17171A");
-    expect(0.2126 * black.r + 0.7152 * black.g + 0.0722 * black.b).toBeCloseTo(0.038, 3);
+    expect(0.2126 * black.r + 0.7152 * black.g + 0.0722 * black.b).toBeCloseTo(0.012, 3);
     expect(black.b).toBeGreaterThan(black.r);
     const milk = fabricAlbedo("#EFE9DD");
     expect(milk.getHexString()).toBe("efe9dd");

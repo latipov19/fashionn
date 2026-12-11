@@ -186,7 +186,7 @@ Akkaunt yaratilgandan keyin `.env.local`dagi `ADMIN_PASSWORD`ni oʻzgartirish ba
 | `npm run lint` | ESLint | ✅ Xato va ogohlantirish yoʻq |
 | `npm run typecheck` | TypeScript tekshiruvi | ✅ Butun loyiha toza |
 | `npm test` | Unit testlar (Vitest) | ✅ 117 ta test oʻtadi |
-| `npm run test:e2e` | Playwright (Chrome orqali) | `tests/e2e` hali yoʻq |
+| `npm run test:e2e` | Playwright (Chrome orqali) | try-on sinovlari: kamera va 3D kiyim |
 | `npm run db:generate` | Sxemadan yangi migratsiya yaratadi | — |
 | `npm run db:seed` | Bazani migratsiya qiladi va toʻldiradi | Avval `npm run dev`ni toʻxtating |
 | `npm run assets:brief` | Katalogdan AI promptlarini `docs/AI-PROMPTS.md`ga yozadi va `assets/incoming` papkalarini yaratadi | Katalog oʻzgarganda ishlating |

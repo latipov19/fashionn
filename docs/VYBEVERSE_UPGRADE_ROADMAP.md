@@ -1,6 +1,6 @@
 # VYBEVERSE: gibrid AI + 3D try-on yoʻl xaritasi
 
-Sana: 2026-12-11. Asos: [texnik audit](VYBEVERSE_TECHNICAL_AUDIT.md). **Holat: 1-bosqich ketmoqda. 1.1 va 1.3 tayyor, 1.2 dan kamera testlari tayyor.**
+Sana: 2026-12-11. Asos: [texnik audit](VYBEVERSE_TECHNICAL_AUDIT.md). **Holat: 1-bosqich kodi tayyor, loyiha egasining haqiqiy kamerada koʻrishi qoldi. Keyingisi: 2.1.**
 
 ## 1. Ish tartibi
 
@@ -30,7 +30,7 @@ A va B har doim alohida nomlanadi: AI surat hech qachon "jonli 3D" deb koʻrsati
 | 1.2 | Brauzer testlari (`tests/e2e`): kamera, 3D, zaxira rejim | ~350 |
 | 1.3 | Kechikish filtri, kiyim almashtirish poygasi, hajm hisobi | ~250 |
 
-Fayllar: `next.config.ts`, `package-lock.json`, `src/lib/try-on/{body,skeleton,geometry}.ts`, `garment-3d.ts`, `uz-tryon.ts`; yangi `tests/e2e/try-on.spec.ts`.
+Fayllar: `next.config.ts`, `package-lock.json`, `src/lib/try-on/{body,skeleton,geometry}.ts`, `garment-3d.ts`, `uz-tryon.ts`; yangi `tests/e2e/{helpers,try-on-camera.spec,try-on-garment.spec}.ts`.
 
 **Qabul mezoni:**
 - Bosh sahifa, doʻkon va mahsulot sahifasidan menyu orqali kirilganda kamera 3 tadan 3 tasida ochiladi (hozir 0).
@@ -68,9 +68,9 @@ Avval **faqat bitta hudi** toʻliq qilinadi. U yoqsa, qolganlariga oʻtiladi.
 Fayllar: `tools/garments/*`, `garments/specs/*`, `public/media/garments/*`, `garment-3d.ts`.
 
 **Qabul mezoni** (`noir-oversize-hudi`, audit 1-jadvalidagi usulda):
-- Umumiy yorugʻ-soya farqi kamida 8 % (hozir 2,8; haqiqiy suratda 13,8).
-- Burma va chok farqi kamida 5 % (hozir 1,3; haqiqiy suratda 8,8).
-- Oʻrtacha yorqinlik 40 dan past (hozir 63).
+- Umumiy yorugʻ-soya farqi kamida 8 % (1.2 qadamda bajarildi: 13,9; haqiqiy suratda 13,8).
+- Burma va chok farqi kamida 5 % (hozir 3,4; haqiqiy suratda 8,8).
+- Oʻrtacha yorqinlik 40 dan past (1.2 qadamda bajarildi: 36).
 - Kapyushon 4 xil sinov pozasining hammasida yopiq. GLB 1,5 MB dan kichik.
 
 **Toʻxtash qoidasi:** 3.3 dan keyin mezon bajarilmasa yoki natija yoqmasa, oʻz pipeline'imizni choʻzmaymiz. Ikki yoʻldan biri tanlanadi: tijorat litsenziyali tayyor 3D model sotib olish yoki Blender oʻrnatish.
