@@ -58,6 +58,12 @@ export const uzTryOn = {
     loadFailed: "3D kiyimni yuklab boʻlmadi: oddiy AR koʻrinish ishlatilmoqda.",
     tag: "3D",
   },
+  graphics: {
+    title: "Brauzeringizda 3D grafika oʻchib qolgan",
+    why: "Shuning uchun kiyim koʻrinmaydi. Kamera va sayt joyida, brauzerni qayta ishga tushirish kifoya:",
+    restart: "Manzil qatoriga chrome://restart yozib, Enter bosing (Edge'da edge://restart). Ochiq sahifalar qaytadan ochiladi.",
+    setting: "Yordam bermasa: Sozlamalar → Tizim → «Use graphics acceleration when available» yoqilganini tekshiring.",
+  },
   ar: {
     badge: "AR koʻrinish · taxminiy",
     note: "Bu jonli AR: kiyim yelka, bel va qoʻllaringizga qarab egiladi, yuz, soch va qoʻllar uning oldida koʻrinadi. Bu taxminiy koʻrinish: mato burmalari va orqa tomoni hisoblanmaydi.",

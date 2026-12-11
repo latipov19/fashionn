@@ -39,7 +39,7 @@
 .tryon-stage[data-mirror="true"] :is(.tryon-video, .tryon-canvas) { transform: scaleX(-1); }
 
 .tryon-gate {
-  position: absolute; inset: 0; z-index: 2; margin: auto; width: min(92%, 520px); height: fit-content;
+  position: absolute; inset: 0; z-index: 2; margin: auto; width: min(92%, 520px); height: fit-content; max-height: calc(100% - 2 * var(--s-3)); overflow-y: auto;
   display: grid; gap: var(--s-4); justify-items: start; padding: clamp(var(--s-5), 3vw, var(--s-6)); border-radius: var(--r-md);
 }
 .tryon-privacy { display: grid; gap: var(--s-2); padding-left: 1.1em; list-style: disc; font-size: var(--t-small); color: var(--fg-muted); }
@@ -73,6 +73,8 @@
 /* With a garment on, its strip at the bottom of the picture stays in view. */
 .tryon-guide[data-top] { top: 60px; bottom: auto; }
 .tryon-guide .btn { margin-top: var(--s-3); }
+.tryon-graphics { display: grid; gap: var(--s-2); text-align: left; line-height: 1.5; }
+.tryon-graphics ol { display: grid; gap: var(--s-1); padding-left: 1.3em; list-style: decimal; }
 /* While tracking loads. The spinner is a transform, so it keeps turning when the page itself is busy. */
 .tryon-wait {
   position: absolute; inset: 0; z-index: 2; margin: auto; width: min(360px, calc(100% - 2 * var(--s-4))); height: fit-content;
