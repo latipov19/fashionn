@@ -67,7 +67,6 @@ export function fabricAlbedo(hex: string): THREE.Color {
 }
 
 const ARM_LENGTH_CLAMP: [number, number] = [0.85, 1.18];
-const BODY_SCALE_CLAMP: [number, number] = [0.82, 1.22];
 
 const toQuat = (q: Q) => new THREE.Quaternion(q[0], q[1], q[2], q[3]);
 const toVec = (v: V3) => new THREE.Vector3(v[0], v[1], v[2]);
@@ -83,6 +82,19 @@ type Rig = {
   trimMaterials: THREE.MeshStandardMaterial[];
   disposables: { dispose: () => void }[];
 };
+
+/** Frees a loaded scene that was never shown. */
+function disposeScene(root: THREE.Object3D): void {
+  root.traverse((object) => {
+    const mesh = object as THREE.Mesh;
+    if (!mesh.isMesh) return;
+    mesh.geometry.dispose();
+    for (const material of (Array.isArray(mesh.material) ? mesh.material : [mesh.material]) as THREE.MeshStandardMaterial[]) {
+      material.normalMap?.dispose();
+      material.dispose();
+    }
+  });
+}
 
 export function createGarment3D(canvas: HTMLCanvasElement): Garment3D {
   const renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true, powerPreference: "high-performance", premultipliedAlpha: true });
@@ -124,7 +136,8 @@ export function createGarment3D(canvas: HTMLCanvasElement): Garment3D {
 
   let rig: Rig | null = null;
   let loadedUrl: string | null = null;
-  let loading: Promise<void> | null = null;
+  /** Counts calls to load, so a slow download cannot replace a garment chosen after it. */
+  let attempt = 0;
   // Below the camera's resolution: the canvas is stretched back and softened, which a webcam picture hides.
   let renderScale = 0.85;
   let lastScale = 0;
@@ -146,77 +159,74 @@ export function createGarment3D(canvas: HTMLCanvasElement): Garment3D {
   };
 
   const load = async (url: string, color: string) => {
+    const id = ++attempt;
     if (loadedUrl === url && rig) {
       setColor(color);
       return;
     }
-    const pending = (async () => {
-      const gltf: GLTF = await new GLTFLoader().loadAsync(url);
-      disposeRig();
-      const bones = new Map<string, THREE.Bone>();
-      const garmentMaterials: THREE.MeshStandardMaterial[] = [];
-      const trimMaterials: THREE.MeshStandardMaterial[] = [];
-      const disposables: { dispose: () => void }[] = [];
-      let occluder: THREE.SkinnedMesh | null = null;
-      gltf.scene.traverse((object) => {
-        if ((object as THREE.Bone).isBone) bones.set(object.name, object as THREE.Bone);
-        const mesh = object as THREE.SkinnedMesh;
-        if (!mesh.isMesh) return;
-        disposables.push(mesh.geometry);
-        mesh.frustumCulled = false;
-        if (object.userData.role === "occluder" || object.name.includes("occluder")) {
-          occluder = mesh;
-          return;
-        }
-        mesh.castShadow = true;
-        mesh.receiveShadow = true;
-        const materials = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
-        for (const material of materials as THREE.MeshStandardMaterial[]) {
-          disposables.push(material);
-          if (material.normalMap) disposables.push(material.normalMap);
-          (material.name === "rib-knit" ? trimMaterials : garmentMaterials).push(material);
-        }
-      });
-      if (!occluder) throw new Error("garment GLB has no body occluder");
-      const body = occluder as THREE.SkinnedMesh;
-      // 1. Depth only: hides what is behind the wearer.
-      (body.material as THREE.Material).dispose();
-      body.material = new THREE.MeshBasicMaterial({ colorWrite: false });
-      body.renderOrder = -1;
-      disposables.push(body.material);
-      // 2. The same body as a shadow catcher, drawn after the garment, transparent but for shadows.
-      // Soft: the dress form only approximates the wearer, so its shadows are a hint of contact, not a cast shape.
-      const shadowMaterial = new THREE.ShadowMaterial({ opacity: 0.2, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
-      const catcher = new THREE.SkinnedMesh(body.geometry, shadowMaterial);
-      catcher.bind(body.skeleton, body.bindMatrix);
-      catcher.receiveShadow = true;
-      catcher.frustumCulled = false;
-      catcher.renderOrder = 2;
-      body.parent?.add(catcher);
-      disposables.push(shadowMaterial);
-
-      gltf.scene.updateMatrixWorld(true);
-      const rest = new Map<string, THREE.Vector3>();
-      const restLocal = new Map<string, THREE.Vector3>();
-      for (const [name, bone] of bones) {
-        rest.set(name, bone.getWorldPosition(new THREE.Vector3()));
-        restLocal.set(name, bone.position.clone());
-      }
-      for (const name of ["hips", "upper_arm_L", "upper_arm_R", "forearm_L", "forearm_R", "hand_L", "hand_R", "neck", "head"]) {
-        if (!bones.has(name)) throw new Error(`garment GLB has no ${name} bone`);
-      }
-      scene.add(gltf.scene);
-      rig = { root: gltf.scene, bones, rest, restLocal, garmentMaterials, trimMaterials, disposables };
-      loadedUrl = url;
-      lastScale = 0;
-      setColor(color);
-    })();
-    loading = pending;
-    try {
-      await pending;
-    } finally {
-      if (loading === pending) loading = null;
+    const gltf: GLTF = await new GLTFLoader().loadAsync(url);
+    if (id !== attempt) {
+      disposeScene(gltf.scene);
+      return;
     }
+    disposeRig();
+    const bones = new Map<string, THREE.Bone>();
+    const garmentMaterials: THREE.MeshStandardMaterial[] = [];
+    const trimMaterials: THREE.MeshStandardMaterial[] = [];
+    const disposables: { dispose: () => void }[] = [];
+    let occluder: THREE.SkinnedMesh | null = null;
+    gltf.scene.traverse((object) => {
+      if ((object as THREE.Bone).isBone) bones.set(object.name, object as THREE.Bone);
+      const mesh = object as THREE.SkinnedMesh;
+      if (!mesh.isMesh) return;
+      disposables.push(mesh.geometry);
+      mesh.frustumCulled = false;
+      if (object.userData.role === "occluder" || object.name.includes("occluder")) {
+        occluder = mesh;
+        return;
+      }
+      mesh.castShadow = true;
+      mesh.receiveShadow = true;
+      const materials = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+      for (const material of materials as THREE.MeshStandardMaterial[]) {
+        disposables.push(material);
+        if (material.normalMap) disposables.push(material.normalMap);
+        (material.name === "rib-knit" ? trimMaterials : garmentMaterials).push(material);
+      }
+    });
+    if (!occluder) throw new Error("garment GLB has no body occluder");
+    const body = occluder as THREE.SkinnedMesh;
+    // 1. Depth only: hides what is behind the wearer.
+    (body.material as THREE.Material).dispose();
+    body.material = new THREE.MeshBasicMaterial({ colorWrite: false });
+    body.renderOrder = -1;
+    disposables.push(body.material);
+    // 2. The same body as a shadow catcher, drawn after the garment, transparent but for shadows.
+    // Soft: the dress form only approximates the wearer, so its shadows are a hint of contact, not a cast shape.
+    const shadowMaterial = new THREE.ShadowMaterial({ opacity: 0.2, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
+    const catcher = new THREE.SkinnedMesh(body.geometry, shadowMaterial);
+    catcher.bind(body.skeleton, body.bindMatrix);
+    catcher.receiveShadow = true;
+    catcher.frustumCulled = false;
+    catcher.renderOrder = 2;
+    body.parent?.add(catcher);
+    disposables.push(shadowMaterial);
+
+    gltf.scene.updateMatrixWorld(true);
+    const rest = new Map<string, THREE.Vector3>();
+    const restLocal = new Map<string, THREE.Vector3>();
+    for (const [name, bone] of bones) {
+      rest.set(name, bone.getWorldPosition(new THREE.Vector3()));
+      restLocal.set(name, bone.position.clone());
+    }
+    for (const name of ["hips", "upper_arm_L", "upper_arm_R", "forearm_L", "forearm_R", "hand_L", "hand_R", "neck", "head"]) {
+      if (!bones.has(name)) throw new Error(`garment GLB has no ${name} bone`);
+    }
+    scene.add(gltf.scene);
+    rig = { root: gltf.scene, bones, rest, restLocal, garmentMaterials, trimMaterials, disposables };
+    loadedUrl = url;
+    lastScale = 0;
+    setColor(color);
   };
 
   /** Aims a bone so its rest direction points along `target`, keeping the twist its parent gives it. */
@@ -269,10 +279,6 @@ export function createGarment3D(canvas: HTMLCanvasElement): Garment3D {
     const height = Math.round(frame.height * renderScale);
     if (canvas.width !== width || canvas.height !== height) renderer.setSize(width, height, false);
 
-    // The wearer's build: the rig grows or shrinks with their shoulders.
-    const restShoulders = current.rest.get("upper_arm_L")!.distanceTo(current.rest.get("upper_arm_R")!);
-    const build = clamp(body.shoulderWidth / restShoulders, BODY_SCALE_CLAMP);
-    current.root.scale.setScalar(build);
     pose(current, body);
     current.root.updateMatrixWorld(true);
 
@@ -342,6 +348,7 @@ export function createGarment3D(canvas: HTMLCanvasElement): Garment3D {
       return { triangles: renderer.info.render.triangles, calls: renderer.info.render.calls };
     },
     dispose: () => {
+      attempt += 1;
       disposeRig();
       environment.dispose();
       pmrem.dispose();

@@ -112,6 +112,14 @@ export function solvePose(world: readonly Landmark[], minVisibility = 0.5): Body
 /** The spine sits halfway between pelvis and ribcage. */
 export const spineRotation = (pose: BodyPose): Q => slerp(pose.hips, pose.chest, 0.5);
 
+/**
+ * World landmarks are in metres, and an arm moves at 0.3 to 1 metre a second. Across the picture the
+ * filter keeps up (about 30 ms behind at 0.3 m/s). Depth is the noisiest axis by far, so it is held
+ * more firmly and pays for that with more lag (about 80 ms).
+ */
+const WORLD_FILTER = { minCutoff: 0.8, beta: 8 } as const;
+const DEPTH_FILTER = { minCutoff: 0.5, beta: 1.5 } as const;
+
 /** One Euro filters on every coordinate of the world landmarks the pose reads. */
 export class WorldSmoother {
   private readonly filters = new Map<number, [OneEuroFilter, OneEuroFilter, OneEuroFilter]>();
@@ -122,8 +130,8 @@ export class WorldSmoother {
       if (!WorldSmoother.USED.has(index)) return landmark;
       let filters = this.filters.get(index);
       if (!filters) {
-        // Depth is the noisiest axis, so it is held more firmly.
-        filters = [new OneEuroFilter(1.2, 0.8), new OneEuroFilter(1.2, 0.8), new OneEuroFilter(0.6, 0.4)];
+        const across = () => new OneEuroFilter(WORLD_FILTER.minCutoff, WORLD_FILTER.beta);
+        filters = [across(), across(), new OneEuroFilter(DEPTH_FILTER.minCutoff, DEPTH_FILTER.beta)];
         this.filters.set(index, filters);
       }
       return { ...landmark, x: filters[0].filter(landmark.x, timeSeconds), y: filters[1].filter(landmark.y, timeSeconds), z: filters[2].filter(landmark.z, timeSeconds) };

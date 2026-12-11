@@ -1,6 +1,6 @@
 # VYBEVERSE: gibrid AI + 3D try-on yoʻl xaritasi
 
-Sana: 2026-12-11. Asos: [texnik audit](VYBEVERSE_TECHNICAL_AUDIT.md). **Holat: tasdiq kutilmoqda, kod yozilmagan.**
+Sana: 2026-12-11. Asos: [texnik audit](VYBEVERSE_TECHNICAL_AUDIT.md). **Holat: 1-bosqich ketmoqda. 1.1 va 1.3 tayyor, 1.2 dan kamera testlari tayyor.**
 
 ## 1. Ish tartibi
 
@@ -165,7 +165,7 @@ Eslatma: kamera aniq santimetr bermaydi. Sahifada natija "taxminiy oʻlcham" deb
 3. **Oʻlchov:** yorugʻ-soya farqi, kechikish, kadr tezligi. Har bosqich oxirida oldingi raqam bilan solishtiriladi.
 4. **Haqiqiy kamera:** faqat loyiha egasi qila oladi. Usiz bosqich "tugadi" deb hisoblanmaydi.
 
-## 8. Tasdiq kutilayotgan qarorlar
+## 8. Qarorlar
 
-1. 1-bosqichni boshlashga ruxsat.
-2. AI uchun FASHN olinadimi. 5-bosqichgacha javob kutishi mumkin.
+1. 1-bosqich boshlandi (2026-12-11).
+2. AI xizmati hali tanlanmagan: avval OpenRouter'da sinaladi, natija yoqmasa FASHN. 5-bosqichgacha javob kutishi mumkin.

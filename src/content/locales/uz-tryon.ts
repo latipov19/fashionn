@@ -69,7 +69,7 @@ export const uzTryOn = {
   },
   ai: {
     title: "AI natija",
-    off: "AI natija ulanmagan: administrator .env.local ga TRYON_PROVIDER=huggingface (bepul) yoki FASHN_API_KEY qoʻyishi kerak. AR koʻrinish ishlayveradi.",
+    off: "AI natija hozircha yoqilmagan. Jonli koʻrinish ishlayveradi.",
     consent: (provider: string) => `Ushbu bitta suratni qayta ishlash uchun ${provider} serveriga yuborishga roziman.`,
     capture: "Suratga olish va AI natijani olish",
     working: "AI natija tayyorlanmoqda… Bepul xizmatda navbat bilan 30–90 soniya ketishi mumkin.",
@@ -86,7 +86,7 @@ export const uzTryOn = {
     pose: "Suratda tana holati aniqlanmadi. Toʻliq yuqori tanangiz koʻrinadigan qilib turing.",
     rejected: "AI xizmati bu suratni qayta ishlamadi.",
     unavailable: "AI xizmati hozir javob bermadi. Birozdan keyin urinib koʻring.",
-    quota: "Bepul AI xizmatining bugungi limiti tugadi. Keyinroq urinib koʻring yoki administrator HF_TOKEN qoʻyishi kerak.",
+    quota: "Bepul AI xizmatining bugungi limiti tugadi. Keyinroq urinib koʻring.",
   },
   bar: {
     selected: "Tanlangan",

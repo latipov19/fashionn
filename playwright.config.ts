@@ -1,6 +1,7 @@
 import { defineConfig, devices } from "@playwright/test";
 
-const port = 3100;
+// E2E_PORT points the tests at a server that is already running somewhere else.
+const port = Number(process.env.E2E_PORT ?? 3100);
 
 // Uses the Chrome already installed on this machine, so nothing is downloaded to C:.
 export default defineConfig({

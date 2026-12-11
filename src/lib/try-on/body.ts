@@ -27,6 +27,13 @@ const USED = new Set<number>(Object.values(INDEX).flat());
 const MIN_VISIBILITY = 0.5;
 
 /**
+ * Coordinates here run 0 to 1 across the frame, so a brisk move is only about 0.3 a second and
+ * beta must be large to notice it. At 30 frames a second these hold a moving body to about 25 ms
+ * of lag (a beta of 0.02 gave 112 ms) and steady a still one slightly better than before.
+ */
+const IMAGE_FILTER = { minCutoff: 1, beta: 10 } as const;
+
+/**
  * Smooths every landmark the fit uses with its own One Euro filters (x and y), so the garment
  * holds still when the body does and keeps up when it moves.
  */
@@ -38,7 +45,8 @@ export class LandmarkSmoother {
       if (!USED.has(index)) return landmark;
       let pair = this.filters.get(index);
       if (!pair) {
-        pair = [new OneEuroFilter(1.4, 0.02), new OneEuroFilter(1.4, 0.02)];
+        const { minCutoff, beta } = IMAGE_FILTER;
+        pair = [new OneEuroFilter(minCutoff, beta), new OneEuroFilter(minCutoff, beta)];
         this.filters.set(index, pair);
       }
       return { ...landmark, x: pair[0].filter(landmark.x, timeSeconds), y: pair[1].filter(landmark.y, timeSeconds) };
