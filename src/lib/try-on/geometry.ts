@@ -69,6 +69,9 @@ export type GarmentProfile = {
   shoulderWidth: number;
 };
 
+/** Shoulders this far below the picture's bottom edge leave nothing of a garment in it, and their depth is only a guess. */
+const LOWEST_SHOULDERS = 1.06;
+
 /** A row counts as shoulder height once it spans this share of the garment's full width. */
 const SHOULDER_ROW_SHARE = 0.6;
 
@@ -115,7 +118,7 @@ export function garmentProfile(rgba: Uint8ClampedArray | Uint8Array, width: numb
   return { left, right, top, bottom, centerX: (left + right) / 2, shoulderY, shoulderWidth: full * SHOULDER_ROW_SHARE };
 }
 
-export type TrackingState = "tracking" | "no_person" | "shoulders_hidden" | "turned" | "back";
+export type TrackingState = "tracking" | "no_person" | "shoulders_hidden" | "too_close" | "turned" | "back";
 
 export type Placement = {
   state: TrackingState;
@@ -159,6 +162,9 @@ export function placeGarment(landmarks: readonly Landmark[] | undefined, frame: 
 
   const confidence = ((left.visibility ?? 1) + (right.visibility ?? 1)) / 2;
   if (Math.min(left.visibility ?? 1, right.visibility ?? 1) < options.minVisibility) return hidden("shoulders_hidden", confidence);
+
+  // Before the turn is judged: someone sitting too close is facing the camera, but seems turned.
+  if ((left.y + right.y) / 2 > LOWEST_SHOULDERS) return hidden("too_close", confidence);
 
   const lx = left.x * frame.width;
   const ly = left.y * frame.height;

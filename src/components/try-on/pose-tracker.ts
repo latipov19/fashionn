@@ -19,10 +19,10 @@ export type PoseTracker = {
 
 /**
  * Loads MediaPipe Pose Landmarker (lite) on demand: the library chunk, its WASM and the 5.8 MB
- * model are only fetched after the visitor starts the camera. Tries the GPU delegate first and
+ * model are only fetched after the visitor starts the camera. Tries the preferred delegate first and
  * falls back to the CPU, which every browser with WebAssembly can run.
  */
-export async function createPoseTracker(): Promise<PoseTracker> {
+export async function createPoseTracker(preferred: "GPU" | "CPU" = "GPU"): Promise<PoseTracker> {
   const { FilesetResolver, PoseLandmarker } = await import("@mediapipe/tasks-vision");
   const fileset = await FilesetResolver.forVisionTasks(WASM_BASE);
 
@@ -37,9 +37,9 @@ export async function createPoseTracker(): Promise<PoseTracker> {
     });
 
   let landmarker: PoseLandmarker;
-  let delegate: "GPU" | "CPU" = "GPU";
+  let delegate = preferred;
   try {
-    landmarker = await make("GPU");
+    landmarker = await make(preferred);
   } catch {
     delegate = "CPU";
     landmarker = await make("CPU");

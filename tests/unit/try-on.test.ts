@@ -90,6 +90,8 @@ describe("placement", () => {
     expect(placeGarment(pose({ [POSE.leftShoulder]: { visibility: 0.2 } }), frame, garment).state).toBe("shoulders_hidden");
     expect(placeGarment(pose({ [POSE.leftShoulder]: { z: 0.3 } }), frame, garment).state).toBe("turned");
     expect(placeGarment(pose({ [POSE.leftShoulder]: { x: 0.4 }, [POSE.rightShoulder]: { x: 0.6 } }), frame, garment).state).toBe("back");
+    // Shoulders below the picture read as turned, so someone facing a near camera was told to face it.
+    expect(placeGarment(pose({ [POSE.leftShoulder]: { y: 1.2, z: 0.3 }, [POSE.rightShoulder]: { y: 1.2 } }), frame, garment).state).toBe("too_close");
   });
 
   it("widens the scale back as the body turns slightly, so the garment keeps its size", () => {

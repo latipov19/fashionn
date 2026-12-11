@@ -16,9 +16,14 @@ const HOODIE = "noir-oversize-hudi";
 const TEE = "cut-line-futbolka";
 
 /** Where the poses put the body on the stage, as the page shows it: mirrored. */
-const TORSO: Region = [0.44, 0.37, 0.56, 0.62];
-const CUFF_OF_A_LOWERED_ARM: Region = [0.37, 0.62, 0.39, 0.69];
-const SLEEVE_OF_A_RAISED_ARM: Region = [0.262, 0.2, 0.282, 0.33];
+const TORSO: Region = [0.452, 0.37, 0.548, 0.62];
+const CUFF_OF_A_LOWERED_ARM: Region = [0.396, 0.62, 0.412, 0.69];
+const SLEEVE_OF_A_RAISED_ARM: Region = [0.31, 0.2, 0.326, 0.33];
+/** The white strip along the top of the test camera's picture, and the black one along its bottom. */
+const EDGES: readonly Region[] = [
+  [0.4, 0.01, 0.6, 0.05],
+  [0.4, 0.95, 0.6, 0.99],
+];
 
 test.beforeEach(({ page }) => pictureCamera(page));
 
@@ -145,6 +150,43 @@ test("a browser without WebGL falls back to the flat preview and says so", async
   await expectFlatPreview(page);
   await expect(page.locator(".tryon-note")).toHaveText(text.model.webglFailed);
 });
+
+test("a garment lost with the graphics driver comes back with it", async ({ page }) => {
+  await wear(page, HOODIE);
+  await expect3d(page);
+  const driver = await page.locator(".tryon-gl").evaluateHandle((canvas) => (canvas as HTMLCanvasElement).getContext("webgl2")!.getExtension("WEBGL_lose_context")!);
+  await driver.evaluate((context) => context.loseContext());
+  await expectFlatPreview(page);
+  await driver.evaluate((context) => context.restoreContext());
+  await expect3d(page);
+  await covered(page, TORSO).toBeGreaterThan(0.95);
+});
+
+test("a product nothing can be worn of says so, and offers one that can", async ({ page }) => {
+  await wear(page, HOODIE);
+  await expect3d(page);
+  await page.locator(".tryon-product", { hasText: "Quiet Uzun Palto" }).click();
+  await expect(page.locator(".tryon-guide")).toContainText(text.catalog.notWearable("Quiet Uzun Palto"));
+  await page.locator(".tryon-guide button").click();
+  await expect3d(page);
+});
+
+for (const [width, height] of [
+  [1536, 730],
+  [1280, 600],
+] as const) {
+  test(`a ${width} by ${height} window shows the whole camera picture, garment and all`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await wear(page, HOODIE);
+    await expect3d(page);
+    await covered(page, TORSO).toBeGreaterThan(0.95);
+    for (const edge of EDGES) await covered(page, edge).toBeGreaterThan(0.95);
+    // On screen without scrolling, clear of the header.
+    const box = (await page.locator(".tryon-stage").boundingBox())!;
+    expect(box.y).toBeGreaterThan(60);
+    expect(box.y + box.height).toBeLessThanOrEqual(height);
+  });
+}
 
 test("with nobody in the picture nothing is worn, and the page says where to stand", async ({ page }) => {
   await wear(page, HOODIE, "lost");

@@ -4,7 +4,7 @@ Sana: 2026-12-11. Asos: [texnik audit](VYBEVERSE_TECHNICAL_AUDIT.md). **Holat: 1
 
 ## 1. Ish tartibi
 
-- Ish 18 ta qadamga boʻlingan. Har qadam taxminan 400 qatordan oshmaydi.
+- Ish 19 ta qadamga boʻlingan. Har qadam taxminan 400 qatordan oshmaydi.
 - Har qadam oxirida typecheck, lint va testlar oʻtadi, keyin tayyor commit va push buyrugʻi beriladi. Push'ni loyiha egasi qiladi.
 - Ish `main` da boradi. 1-bosqich boshida hozirgi holatga `try-on-v1` tegi qoʻyiladi, shunda istalgan payt qaytish mumkin.
 - Ustuvorlik: toʻgʻrilik > barqarorlik > realizm > tezlik > bezak.
@@ -22,13 +22,14 @@ A va B har doim alohida nomlanadi: AI surat hech qachon "jonli 3D" deb koʻrsati
 
 ## 3. Bosqichlar
 
-### 1-bosqich. Barqarorlashtirish va zaxira (3 qadam, murakkabligi: past)
+### 1-bosqich. Barqarorlashtirish va zaxira (4 qadam, murakkabligi: past)
 
 | Qadam | Ish | Qator |
 | --- | --- | --- |
 | 1.1 | Kamera ruxsati xatosi, `npm audit fix`, mijozga koʻrinadigan `.env` matni, `try-on-v1` tegi | ~120 |
 | 1.2 | Brauzer testlari (`tests/e2e`): kamera, 3D, zaxira rejim | ~350 |
 | 1.3 | Kechikish filtri, kiyim almashtirish poygasi, hajm hisobi | ~250 |
+| 1.4 | Haqiqiy kamerada kiyim koʻrinmasligi: qirqilgan kadr, yorugʻlik, kutish oynasi, qayta tiklanish | ~250 |
 
 Fayllar: `next.config.ts`, `package-lock.json`, `src/lib/try-on/{body,skeleton,geometry}.ts`, `garment-3d.ts`, `uz-tryon.ts`; yangi `tests/e2e/{helpers,try-on-camera.spec,try-on-garment.spec}.ts`.
 
@@ -52,6 +53,7 @@ Yangi fayllar: `try-on/engine/{frame-loop,compositor,tracking-worker}.ts`.
 - Asosiy oqimdagi ish 95 % kadrda 16 ms dan kam.
 - Loyiha egasining kompyuterida haqiqiy kamerada kamida 30 kadr/s.
 - Worker ishlamaydigan brauzerda hozirgi usul zaxira boʻlib qoladi.
+- Kuzatuv ishga tushayotganda sahifa qotmaydi (hozir Intel UHD'da birinchi ochilishda 5–12 soniya, keyin 2 soniya qotadi).
 
 ### 3-bosqich. Realistik kiyim va PBR (4 qadam, murakkabligi: juda yuqori)
 

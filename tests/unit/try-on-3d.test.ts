@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Landmark } from "@/lib/try-on/geometry";
 import { fabricAlbedo } from "@/components/try-on/garment-3d";
-import { blendLight, cameraMatchFilter, estimateLight, lightingFor } from "@/lib/try-on/light";
+import { blendLight, cameraMatchFilter, estimateLight, lightingFor, type LightEstimate } from "@/lib/try-on/light";
 import type { Q, V3 } from "@/lib/try-on/quat";
 import { angleBetween, conjugate, fromBasis, fromUnitVectors, IDENTITY, multiply, rotate, slerp, v3 } from "@/lib/try-on/quat";
 import { solvePose, toRig, WorldSmoother } from "@/lib/try-on/skeleton";
@@ -136,8 +136,22 @@ describe("light estimate", () => {
     expect(dim.white).toBeCloseTo(140 / 255, 2);
     // A lifted, low-contrast webcam picture asks for lower contrast; a full-range one leaves the render alone.
     const lifted = cameraMatchFilter({ ...dim, black: 0.1, white: 0.8 });
-    expect(lifted).toMatch(/^contrast\(0\.7\d+\) brightness\(0\.9\d+\)$/);
+    expect(lifted).toMatch(/^contrast\(0\.80\d\) brightness\(1\.02\d\)$/);
     expect(cameraMatchFilter({ ...dim, black: 0, white: 1 })).toBe("contrast(1.000) brightness(1.000)");
+  });
+
+  it("keeps a white garment white in a room full of dark things, and dims it with the room", () => {
+    // Where the render's black and white end up on screen.
+    const range = (estimate: LightEstimate) => {
+      const [contrast, brightness] = cameraMatchFilter(estimate).match(/[\d.]+/g)!.map(Number) as [number, number];
+      return { black: (0.5 - 0.5 * contrast) * brightness, white: Math.min(1, lightingFor(estimate).exposure) * (0.5 + 0.5 * contrast) * brightness };
+    };
+    const room: LightEstimate = { luminance: 0.45, tint: [1, 1, 1], balance: 0, black: 0.05, white: 0.8 };
+    // A dark jacket and curtains lower the picture's mean; the light on the wearer is the same.
+    expect(range({ ...room, luminance: 0.1 }).white).toBeGreaterThan(0.85);
+    expect(range({ ...room, luminance: 0.02, white: 0.3 }).white).toBeLessThan(0.4);
+    // A bright picture with nothing dark in it does not grey out a black garment.
+    expect(range({ ...room, black: 0.45, white: 0.9 }).black).toBeLessThan(0.11);
   });
 
   it("lifts a catalogue black enough to show its folds, keeping lighter colours", () => {

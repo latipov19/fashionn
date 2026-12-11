@@ -44,6 +44,8 @@ const PLACEMENT_3D: PlacementOptions = { ...DEFAULT_PLACEMENT, maxYaw: 1.15 };
 const LIGHT_INTERVAL = 12;
 /** Above this average frame cost the 3D garment drops its shadows and renders smaller. */
 const SLOW_FRAME_MS = 45;
+/** Shoulders below this share of the picture show only a strip of the garment: the visitor is asked to move back. */
+const LOW_SHOULDERS = 0.9;
 /** How long tracking may drop out before the garment fades and "lost" is shown. */
 const LOST_GRACE_MS = 400;
 
@@ -116,6 +118,7 @@ function sampleLight(video: HTMLVideoElement): LightEstimate | null {
 export function TryOnStudio({ products, initial, ai, exitHref }: { products: TryOnProduct[]; initial: Partial<Selection>; ai: { enabled: boolean; provider: string | null }; exitHref: string }) {
   const router = useRouter();
   const { video, state: cameraState, facing, cameras, start, stop, switchCamera } = useCamera();
+  const stage = useRef<HTMLElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const glCanvas = useRef<HTMLCanvasElement>(null);
   const tracker = useRef<PoseTracker | null>(null);
@@ -131,6 +134,7 @@ export function TryOnStudio({ products, initial, ai, exitHref }: { products: Try
 
   const [tracking, setTracking] = useState<{ state: Tracking; confidence: number }>({ state: "off", confidence: 0 });
   const [lost, setLost] = useState(false);
+  const [close, setClose] = useState(false);
   const [fps, setFps] = useState<number | null>(null);
   const startProduct = products.find((product) => product.handle === initial.handle) ?? products[0];
   const [selection, setSelection] = useState<Selection>(() =>
@@ -142,6 +146,8 @@ export function TryOnStudio({ products, initial, ai, exitHref }: { products: Try
   const [readyUrl, setReadyUrl] = useState<string | null>(null);
   const [failedUrl, setFailedUrl] = useState<string | null>(null);
   const [webglFailed, setWebglFailed] = useState(false);
+  /** Set once the graphics card has dropped the tracker mid-session: it then runs on the processor. */
+  const [cpuTracking, setCpuTracking] = useState(false);
   const [consent, setConsent] = useState(false);
   const [aiResult, setAiResult] = useState<TryOnResult | null>(null);
   const [aiPending, startAi] = useTransition();
@@ -228,7 +234,42 @@ export function TryOnStudio({ products, initial, ai, exitHref }: { products: Try
     if (modelReady.current) garment3d.current?.setColor(colorHex);
   }, [colorHex, modelState]);
 
-  // Pose tracking: loaded the first time the camera goes live, kept while the page is open.
+  // A graphics driver that resets takes the 3D garment with it: the flat preview stands in until it is back.
+  useEffect(() => {
+    const surface = glCanvas.current;
+    if (!surface) return;
+    const onLost = () => setWebglFailed(true);
+    const onRestored = () => {
+      garment3d.current?.dispose();
+      garment3d.current = null;
+      setWebglFailed(false);
+    };
+    surface.addEventListener("webglcontextlost", onLost);
+    surface.addEventListener("webglcontextrestored", onRestored);
+    return () => {
+      surface.removeEventListener("webglcontextlost", onLost);
+      surface.removeEventListener("webglcontextrestored", onRestored);
+    };
+  }, []);
+
+  // The stage takes the camera's shape and comes into view whole. Cropped to fit a low laptop
+  // window, it used to cut off the shoulders and chest of someone sitting at the desk: the garment.
+  useEffect(() => {
+    const element = video.current;
+    const box = stage.current;
+    if (!live || !element || !box) return;
+    const fit = () => {
+      if (element.videoWidth) box.style.setProperty("--camera", `${element.videoWidth} / ${element.videoHeight}`);
+    };
+    fit();
+    // Turning a phone changes the picture's shape.
+    element.addEventListener("resize", fit);
+    box.scrollIntoView({ block: "start", behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+    return () => element.removeEventListener("resize", fit);
+  }, [live, video]);
+
+  // Pose tracking: loaded the first time the camera goes live, kept while the page is open. It
+  // reports "loading" until the frame loop's first detection, which can hold the page for seconds.
   useEffect(() => {
     if (!live || (tracker.current && masker.current)) return;
     let cancelled = false;
@@ -252,7 +293,6 @@ export function TryOnStudio({ products, initial, ai, exitHref }: { products: Try
         import("./synthetic-pose").then(({ createSyntheticTracker }) => {
           if (cancelled) return;
           tracker.current = createSyntheticTracker(query.get("qaPose") ?? "down");
-          report("no_person");
         });
         return () => {
           cancelled = true;
@@ -263,11 +303,10 @@ export function TryOnStudio({ products, initial, ai, exitHref }: { products: Try
     else {
       report("loading");
       import("./pose-tracker")
-        .then(({ createPoseTracker }) => createPoseTracker())
+        .then(({ createPoseTracker }) => createPoseTracker(cpuTracking ? "CPU" : "GPU"))
         .then((created) => {
           if (cancelled) return created.close();
           tracker.current = created;
-          report("no_person");
           loadMasker();
         })
         .catch((error: unknown) => {
@@ -278,7 +317,7 @@ export function TryOnStudio({ products, initial, ai, exitHref }: { products: Try
     return () => {
       cancelled = true;
     };
-  }, [live, report]);
+  }, [live, report, cpuTracking]);
 
   useEffect(
     () => () => {
@@ -357,8 +396,19 @@ export function TryOnStudio({ products, initial, ai, exitHref }: { products: Try
         detected = pose.detect(element, now);
       } catch (error) {
         console.error("pose detection failed", error);
-        report("failed");
-        cancelAnimationFrame(frame);
+        tracker.current = null;
+        try {
+          pose.close();
+        } catch {
+          // Already gone with the graphics driver.
+        }
+        hide3d();
+        // Once more without the graphics card; after that the visitor is told.
+        if (cpuTracking) report("failed");
+        else {
+          report("loading");
+          setCpuTracking(true);
+        }
         return;
       }
       const landmarks = detected?.image;
@@ -380,6 +430,10 @@ export function TryOnStudio({ products, initial, ai, exitHref }: { products: Try
       lastSeen = now;
       everTracked = true;
       setLostOnce(false);
+      const shoulderY = (landmarks[11]!.y + landmarks[12]!.y) / 2;
+      // Two thresholds, so the advice does not flicker on and off at one of them.
+      if (shoulderY > LOW_SHOULDERS) setClose(true);
+      else if (shoulderY < LOW_SHOULDERS - 0.05) setClose(false);
 
       const mask = masker.current;
       if (mask && count++ % maskInterval(frameMs) === 0) {
@@ -458,7 +512,7 @@ export function TryOnStudio({ products, initial, ai, exitHref }: { products: Try
     };
     frame = requestAnimationFrame(draw);
     return () => cancelAnimationFrame(frame);
-  }, [live, report, resetFilters, video]);
+  }, [live, report, resetFilters, video, cpuTracking]);
 
   function choose(next: TryOnProduct, colorSlug?: string) {
     setSelection({ handle: next.handle, color: colorSlug ?? defaultColor(next) });
@@ -522,7 +576,19 @@ export function TryOnStudio({ products, initial, ai, exitHref }: { products: Try
                   : text.tracking.tracking
               : text.tracking[tracking.state];
   const drawing = live && tracking.state === "tracking" && (showing3d || overlayReady);
-  const guide = live && tracking.state !== "tracking" && tracking.state !== "loading" && tracking.state !== "failed" ? (tracking.state === "turned" || tracking.state === "back" ? text.tracking.guideTurn : text.tracking.guide) : null;
+  /** Whether there is anything to wear for this product: a 3D garment, or a cut-out to lay over the body. */
+  const wearable = use3d || Boolean(color?.overlay);
+  const alternative = products.find((item) => item.model) ?? products.find((item) => item.colors.some((entry) => entry.overlay));
+  const started = tracking.state !== "off" && tracking.state !== "loading";
+  const preparing = live && wearable && !drawing && (!started || (tracking.state === "tracking" && use3d && modelState === "loading"));
+  const guide =
+    !live || !wearable || !started || tracking.state === "failed" || (tracking.state === "tracking" && !close)
+      ? null
+      : tracking.state === "turned" || tracking.state === "back"
+        ? text.tracking.guideTurn
+        : tracking.state === "too_close" || tracking.state === "tracking"
+          ? text.tracking.guideClose
+          : text.tracking.guide;
   const note = showing3d
     ? `${text.model.note(model!.fabric)}${model!.status === "prototype" ? ` ${text.model.prototypeNote}` : ""}`
     : webglFailed && model
@@ -537,7 +603,7 @@ export function TryOnStudio({ products, initial, ai, exitHref }: { products: Try
 
   return (
     <div className="tryon">
-      <section className="tryon-stage" aria-label={text.kicker} data-live={live} data-mirror={facing === "user"}>
+      <section ref={stage} className="tryon-stage" aria-label={text.kicker} data-live={live} data-mirror={facing === "user"}>
         <video ref={video} className="tryon-video" playsInline muted aria-hidden="true" />
         <canvas ref={glCanvas} className="tryon-canvas tryon-gl" data-visible="false" aria-hidden="true" />
         <canvas ref={canvas} className="tryon-canvas" aria-hidden="true" />
@@ -578,7 +644,28 @@ export function TryOnStudio({ products, initial, ai, exitHref }: { products: Try
                 </span>
               ) : null}
             </div>
-            {guide ? <p className="tryon-guide glass-2">{guide}</p> : null}
+            {guide ? (
+              <p className="tryon-guide glass-2" data-top={drawing || undefined}>
+                {guide}
+              </p>
+            ) : null}
+            {preparing ? (
+              <div className="tryon-wait glass-2" role="status">
+                <i aria-hidden="true" />
+                <p>{text.tracking.preparing}</p>
+                <p className="t-small text-muted">{text.tracking.preparingNote}</p>
+              </div>
+            ) : null}
+            {!wearable ? (
+              <div className="tryon-guide glass-2" role="status">
+                <p>{text.catalog.notWearable(product.name)}</p>
+                {alternative ? (
+                  <button type="button" className="btn btn-primary tryon-btn-sm" onClick={() => choose(alternative)}>
+                    {text.catalog.wearInstead(alternative.name)}
+                  </button>
+                ) : null}
+              </div>
+            ) : null}
             {drawing ? (
               <span className="tryon-badge">
                 {showing3d ? `${text.model.badge}${model!.status === "prototype" ? ` · ${text.model.prototype}` : ""}` : text.ar.badge}

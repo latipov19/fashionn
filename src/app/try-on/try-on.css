@@ -24,6 +24,9 @@
     var(--bg-sunken);
 }
 @media (max-width: 40rem) { .tryon-stage { aspect-ratio: 3 / 4; } }
+/* With the camera on, the whole picture shows: its own shape (--camera), and no cropping when the window is low. */
+.tryon-stage[data-live="true"] { aspect-ratio: var(--camera, 16 / 9); max-height: max(320px, calc(100svh - var(--header-h) - 2 * var(--s-4))); }
+.tryon-stage[data-live="true"] :is(.tryon-video, .tryon-canvas) { object-fit: contain; }
 .tryon-video, .tryon-canvas { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .tryon-video { opacity: 0; transition: opacity var(--d-3) var(--ease-out); }
 .tryon-stage[data-live="true"] .tryon-video { opacity: 1; }
@@ -67,6 +70,17 @@
   margin: 0; padding: var(--s-3) var(--s-4); border-radius: var(--r-md); text-align: center; font-size: var(--t-small); line-height: 1.45;
   animation: vv-rise var(--d-4) var(--ease-out);
 }
+/* With a garment on, its strip at the bottom of the picture stays in view. */
+.tryon-guide[data-top] { top: 60px; bottom: auto; }
+.tryon-guide .btn { margin-top: var(--s-3); }
+/* While tracking loads. The spinner is a transform, so it keeps turning when the page itself is busy. */
+.tryon-wait {
+  position: absolute; inset: 0; z-index: 2; margin: auto; width: min(360px, calc(100% - 2 * var(--s-4))); height: fit-content;
+  display: grid; justify-items: center; gap: var(--s-2); padding: var(--s-5); border-radius: var(--r-md); text-align: center; font-weight: 600;
+}
+.tryon-wait .t-small { font-weight: 400; }
+.tryon-wait i { width: 34px; height: 34px; border-radius: 50%; border: 3px solid rgb(255 255 255 / .22); border-top-color: currentColor; animation: tryon-spin 1s linear infinite; }
+@keyframes tryon-spin { to { transform: rotate(1turn); } }
 .tryon-controls { position: absolute; z-index: 2; right: var(--s-3); bottom: var(--s-3); display: flex; gap: var(--s-2); }
 .tryon-round {
   display: grid; place-items: center; width: 48px; height: 48px; border-radius: 50%; color: #f5f5f3;
